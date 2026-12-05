@@ -6,28 +6,25 @@ class World {
     private readonly shortcutActions: ShortcutAction[];
     private readonly screenResizedDelayer: Delayer;
     private readonly doListeners: (() => void)[] = [];
+    // a focus move requested by a keybind action or the focus passer; consumed
+    // by the next activation (Hyprland's INPUT_MODE_HARD)
+    private pendingFocusMode: Desktop.InputMode | null;
 
     constructor(config: Config) {
-        const focusPasser = new FocusPassing.Passer();
+        this.pendingFocusMode = null;
+        const focusPasser = new FocusPassing.Passer(() => {
+            this.pendingFocusMode = "hard";
+        });
         this.workspaceSignalManager = initWorkspaceSignalHandlers(this, focusPasser);
 
-        let presetWidths = {
-            next: (currentWidth: number, minWidth: number, maxWidth: number, tilingAreaWidth: number) => currentWidth,
-            prev: (currentWidth: number, minWidth: number, maxWidth: number, tilingAreaWidth: number) => currentWidth,
-            getWidths: (minWidth: number, maxWidth: number, tilingAreaWidth: number): number[] => [],
-        };
-        try {
-            presetWidths = new PresetWidths(config.presetWidths, config.gapsInnerHorizontal);
-        } catch (error: any) {
-            notificationInvalidPresetWidths.sendEvent();
-            log("failed to parse presetWidths:", error);
-        }
+        const explicitColumnWidths = World.parseColumnWidths(config.explicitColumnWidths);
 
         this.shortcutActions = registerKeyBindings(this, {
-            manualScrollStep: config.manualScrollStep,
-            presetWidths: presetWidths,
-            verticalResizeStep: config.verticalResizeStep,
-            columnResizer: config.scrollingCentered ? new RawResizer(presetWidths) : new ContextualResizer(presetWidths),
+            wrapFocus: config.wrapFocus,
+            wrapSwapcol: config.wrapSwapcol,
+            explicitColumnWidths: explicitColumnWidths,
+            columnWidthStep: 0.05,
+            scrollStep: 150,
         });
 
         this.screenResizedDelayer = new Delayer(1000, () => {
@@ -40,30 +37,31 @@ class World {
 
         this.pinManager = new PinManager();
 
+        const gapsIn = config.gapsIn;
         const layoutConfig = {
-            gapsInnerHorizontal: config.gapsInnerHorizontal,
-            gapsInnerVertical: config.gapsInnerVertical,
-            stackOffsetX: config.stackOffsetX,
-            stackOffsetY: config.stackOffsetY,
+            gapsInnerHorizontal: gapsIn,
+            gapsInnerVertical: gapsIn,
+            columnWidth: config.columnWidth,
+            focusFitMethod: config.focusFitMethod,
+            followMinVisible: config.followMinVisible,
+            fullscreenOnOneColumn: config.fullscreenOnOneColumn,
+            undecorate: config.undecorate,
             offScreenOpacity: config.offScreenOpacity / 100.0,
-            stackColumnsByDefault: config.stackColumnsByDefault,
-            resizeNeighborColumn: config.resizeNeighborColumn,
-            reMaximize: config.reMaximize,
-            skipSwitcher: config.skipSwitcher,
-            tiledKeepBelow: config.tiledKeepBelow,
-            maximizedKeepAbove: config.floatingKeepAbove,
             untileOnDrag: config.untileOnDrag,
+            tiledKeepBelow: config.tiledKeepBelow,
+            skipSwitcher: config.skipSwitcher,
+            reMaximize: config.reMaximize,
         };
 
+        // Hyprland's scrolling layout applies no outer gaps (only gaps_in
+        // inside the strip boxes), so the tiling area has no margins
         this.desktopManager = new DesktopManager(
             this.pinManager,
             {
-                marginTop: config.gapsOuterTop,
-                marginBottom: config.gapsOuterBottom,
-                marginLeft: config.gapsOuterLeft,
-                marginRight: config.gapsOuterRight,
-                scroller: World.createScroller(config),
-                clamper: config.scrollingLazy ? new EdgeClamper() : new CenterClamper(),
+                marginTop: 0,
+                marginBottom: 0,
+                marginLeft: 0,
+                marginRight: 0,
                 gestureScroll: config.gestureScroll,
                 gestureScrollInvert: config.gestureScrollInvert,
                 gestureScrollStep: config.gestureScrollStep,
@@ -72,22 +70,27 @@ class World {
             focusPasser,
             new DesktopFilter(config.tiledDesktops),
         );
-        this.clientManager = new ClientManager(config, this, this.desktopManager, this.pinManager);
+        this.clientManager = new ClientManager({
+            followFocus: config.followFocus,
+            windowRules: config.windowRules,
+        }, this, this.desktopManager, this.pinManager);
         this.addExistingClients();
         this.update();
     }
 
-    private static createScroller(config: Config) {
-        if (config.scrollingLazy) {
-            return new LazyScroller();
-        } else if (config.scrollingCentered) {
-            return new CenteredScroller();
-        } else if (config.scrollingGrouped) {
-            return new GroupedScroller();
-        } else {
-            log("No scrolling mode selected, using default");
-            return new LazyScroller();
+    // Hyprland parseColumnWidths: comma-separated fractions
+    private static parseColumnWidths(raw: string) {
+        const widths: number[] = [];
+        for (const part of raw.split(",")) {
+            const value = Number.parseFloat(part.trim());
+            if (Number.isFinite(value)) {
+                widths.push(clamp(value, 0.05, 1.0));
+            }
         }
+        if (widths.length === 0) {
+            widths.push(0.5);
+        }
+        return widths;
     }
 
     private addExistingClients() {
@@ -143,6 +146,18 @@ class World {
         this.doListeners.push(doListener);
     }
 
+    // focus-mode plumbing: actions mark their focus moves hard so the tape
+    // follows even when the activated window sits fully on screen
+    public setPendingFocusMode(mode: Desktop.InputMode) {
+        this.pendingFocusMode = mode;
+    }
+
+    public consumePendingFocusMode() {
+        const mode = this.pendingFocusMode;
+        this.pendingFocusMode = null;
+        return mode;
+    }
+
     public gestureScroll(amount: number) {
         this.do((clientManager, desktopManager) => {
             const currentDesktop = desktopManager.getCurrentDesktop();
@@ -154,11 +169,9 @@ class World {
 
     public gestureScrollFinish() {
         this.do((clientManager, desktopManager) => {
-            const focusedWindow = Workspace.activeWindow === null ? null : clientManager.findTiledWindow(Workspace.activeWindow);
             const currentDesktop = desktopManager.getCurrentDesktop();
             if (currentDesktop !== undefined) {
-                console.assert(focusedWindow === null || focusedWindow.column.grid.desktop === currentDesktop);
-                currentDesktop.gestureScrollFinish(focusedWindow);
+                currentDesktop.gestureScrollFinish();
             }
         });
     }

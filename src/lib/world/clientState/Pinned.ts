@@ -3,17 +3,12 @@ namespace ClientState {
         private readonly kwinClient: KwinClient;
         private readonly pinManager: PinManager;
         private readonly desktopManager: DesktopManager;
-        private readonly config: ClientManager.Config;
         private readonly signalManager: SignalManager;
 
-        constructor(world: World, pinManager: PinManager, desktopManager: DesktopManager, kwinClient: KwinClient, config: ClientManager.Config) {
+        constructor(world: World, pinManager: PinManager, desktopManager: DesktopManager, kwinClient: KwinClient) {
             this.kwinClient = kwinClient;
             this.pinManager = pinManager;
             this.desktopManager = desktopManager;
-            this.config = config;
-            if (config.floatingKeepAbove) {
-                kwinClient.keepAbove = true;
-            }
             this.signalManager = Pinned.initSignalManager(world, pinManager, kwinClient);
         }
 

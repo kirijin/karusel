@@ -6,15 +6,6 @@ interface KeyBinding {
     action: () => void;
 }
 
-interface NumKeyBinding {
-    name: string;
-    description: string;
-    comment?: string;
-    defaultModifiers: string;
-    fKeys: boolean;
-    action: (i: number) => void;
-}
-
 function catchWrap(f: () => void) {
     return () => {
         try {
@@ -33,35 +24,12 @@ function registerKeyBinding(shortcutActions: ShortcutAction[], keyBinding: KeyBi
     ));
 }
 
-function registerNumKeyBindings(shortcutActions: ShortcutAction[], numKeyBinding: NumKeyBinding) {
-    const numPrefix = numKeyBinding.fKeys ? "F" : "";
-    const n = numKeyBinding.fKeys ? 12 : 9;
-    for (let i = 0; i < 12; i++) {
-        const numKey = String(i + 1);
-        const keySequence = i < n ?
-            numKeyBinding.defaultModifiers + "+" + numPrefix + numKey :
-            "";
-        shortcutActions.push(new ShortcutAction(
-            {
-                name: applyMacro(numKeyBinding.name, numKey),
-                description: applyMacro(numKeyBinding.description, numKey),
-                defaultKeySequence: keySequence,
-            },
-            catchWrap(() => numKeyBinding.action(i)),
-        ));
-    }
-}
-
 function registerKeyBindings(world: World, config: Actions.Config) {
-    const actions = new Actions(config);
+    const actions = new Actions(config, world);
     const shortcutActions: ShortcutAction[] = [];
 
     for (const keyBinding of getKeyBindings(world, actions)) {
         registerKeyBinding(shortcutActions, keyBinding);
-    }
-
-    for (const numKeyBinding of getNumKeyBindings(world, actions)) {
-        registerNumKeyBindings(shortcutActions, numKeyBinding);
     }
 
     return shortcutActions;

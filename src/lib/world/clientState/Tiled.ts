@@ -6,14 +6,19 @@ namespace ClientState {
         private static readonly maxExternalFrameGeometryChangedIntervalMs = 1000;
 
         constructor(world: World, client: ClientWrapper, grid: Grid) {
-            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher };
+            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher, noBorder: client.kwinClient.noBorder };
             Tiled.prepareClientForTiling(client, grid.config);
 
-            const column = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn());
+            // Hyprland newTarget: a window joining the tape gets its own
+            // column to the right of the focused one (or at the end of the
+            // tape), then the tape fits the new column into view
+            const column = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn(), grid.config.columnWidth);
             const window = new Window(client, column);
 
             this.window = window;
             this.signalManager = Tiled.initSignalManager(world, window, grid.config);
+
+            grid.desktop.scrollToColumn(column, "hard");
         }
 
         public destroy(passFocus: FocusPassing.Type) {
@@ -71,8 +76,7 @@ namespace ClientState {
 
             let moving = false;
             let resizing = false;
-            let resizeStartWidth = 0;
-            let resizeNeighbor: { column: Column, startWidth: number } | undefined;
+            let resizeStartFraction = 0;
             manager.connect(kwinClient.interactiveMoveResizeStarted, () => {
                 if (kwinClient.move) {
                     if (config.untileOnDrag) {
@@ -87,16 +91,7 @@ namespace ClientState {
 
                 if (kwinClient.resize) {
                     resizing = true;
-                    resizeStartWidth = window.column.getWidth();
-                    if (config.resizeNeighborColumn) {
-                        const resizeNeighborColumn = Tiled.getResizeNeighborColumn(window);
-                        if (resizeNeighborColumn !== null) {
-                            resizeNeighbor = {
-                                column: resizeNeighborColumn,
-                                startWidth: resizeNeighborColumn.getWidth(),
-                            };
-                        }
-                    }
+                    resizeStartFraction = window.column.widthFraction;
                     window.column.grid.onUserResizeStarted();
                 }
             });
@@ -104,11 +99,16 @@ namespace ClientState {
             manager.connect(kwinClient.interactiveMoveResizeFinished, () => {
                 if (moving) {
                     moving = false;
-                    world.do(() => window.column.grid.desktop.onLayoutChanged()); // move the dragged window back to its position
+                    world.do(() => {
+                        // Hyprland newTarget's drag-drop branch: a tiled window
+                        // dropped with the mouse lands in the column under the
+                        // cursor - or next to it in the edge zones, or in a
+                        // fresh column at the end of the tape
+                        Tiled.dropTiledWindow(window);
+                    });
                 }
                 if (resizing) {
                     resizing = false;
-                    resizeNeighbor = undefined;
                     window.column.grid.onUserResizeFinished();
                 }
             });
@@ -129,15 +129,13 @@ namespace ClientState {
                     return;
                 }
 
-                const oldCenterX = oldGeometry.x + oldGeometry.width/2;
-                const oldCenterY = oldGeometry.y + oldGeometry.height/2;
-                const newCenterX = newGeometry.x + newGeometry.width/2;
-                const newCenterY = newGeometry.y + newGeometry.height/2;
+                const oldCenterX = oldGeometry.x + oldGeometry.width / 2;
+                const oldCenterY = oldGeometry.y + oldGeometry.height / 2;
+                const newCenterX = newGeometry.x + newGeometry.width / 2;
+                const newCenterY = newGeometry.y + newGeometry.height / 2;
                 const dx = Math.round(newCenterX - oldCenterX);
                 const dy = Math.round(newCenterY - oldCenterY);
                 if (dx !== 0 || dy !== 0) {
-                    // TODO: instead of passing dx and dy, remember relative (to the parent) x and y for each
-                    // transient window and use them for `moveTransients` and `ensureTransientsVisible`
                     client.moveTransients(dx, dy);
                 }
 
@@ -145,10 +143,9 @@ namespace ClientState {
                     world.do(() => {
                         if (newGeometry.width !== oldGeometry.width) {
                             window.column.onUserResizeWidth(
-                                resizeStartWidth,
-                                newGeometry.width - resizeStartWidth,
+                                resizeStartFraction,
+                                newGeometry.width - oldGeometry.width,
                                 newGeometry.x !== oldGeometry.x,
-                                resizeNeighbor,
                             );
                         }
                         if (newGeometry.height !== oldGeometry.height) {
@@ -195,16 +192,56 @@ namespace ClientState {
             return manager;
         }
 
-        private static getResizeNeighborColumn(window: Window) {
-            const eps = 20; // Detect edge near the edge as well
-            const kwinClient = window.client.kwinClient;
-            const column = window.column;
-            if (Workspace.cursorPos.x > rectRightRound(kwinClient.clientGeometry) - eps) {
-                return column.grid.getRightColumn(column);
-            } else if (Workspace.cursorPos.x < kwinClient.clientGeometry.x.round() + eps) {
-                return column.grid.getLeftColumn(column);
+        private static dropTiledWindow(window: Window) {
+            const grid = window.column.grid;
+            const dropPos = Workspace.cursorPos;
+
+            let droppingOn: Window | null = null;
+            for (let i = 0; i < grid.getColumnCount(); i++) {
+                const column = grid.getColumnAtIndex(i);
+                if (column === null) {
+                    continue;
+                }
+                for (const candidate of column.getWindows()) {
+                    if (rectContainsPoint(roundQtRect(candidate.client.kwinClient.frameGeometry), dropPos)) {
+                        droppingOn = candidate;
+                    }
+                }
+            }
+
+            if (droppingOn === null || droppingOn === window) {
+                // dropped on the desktop or back onto itself: a fresh column at
+                // the end of the tape
+                const newColumn = new Column(grid, grid.getLastColumn(), grid.config.columnWidth);
+                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+                grid.desktop.centerOrFitVisibleColumn(newColumn);
+                return;
+            }
+
+            const droppingColumn = droppingOn.column;
+            const box = roundQtRect(droppingOn.client.kwinClient.frameGeometry);
+            const threshold = box.width * 0.3;
+            const withinRangeLeft = dropPos.x <= box.x + threshold;
+            const withinRange = withinRangeLeft || dropPos.x >= box.x + box.width - threshold;
+
+            if (!withinRange) {
+                // into the column, above or below the hovered window per the
+                // pointer's vertical position
+                const index = droppingColumn.getWindowIndex(droppingOn);
+                const cursorAboveMiddle = box.y + box.height / 2 > dropPos.y;
+                const insertIndex = cursorAboveMiddle ? index : index + 1;
+                window.moveToColumnAtIndex(droppingColumn, insertIndex, FocusPassing.Type.None);
+                grid.desktop.centerOrFitVisibleColumn(droppingColumn);
+            } else if (withinRangeLeft) {
+                // new column to the left of the hovered one
+                const newColumn = new Column(grid, grid.getLeftColumn(droppingColumn) ?? null, grid.config.columnWidth);
+                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+                grid.desktop.centerOrFitVisibleColumn(newColumn);
             } else {
-                return null;
+                // new column to the right of the hovered one
+                const newColumn = new Column(grid, droppingColumn, grid.config.columnWidth);
+                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+                grid.desktop.centerOrFitVisibleColumn(newColumn);
             }
         }
 
@@ -214,7 +251,7 @@ namespace ClientState {
                 return;
             }
 
-            const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn());
+            const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn(), grid.config.columnWidth);
             const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
             window.moveToColumn(newColumn, true, passFocus);
         }
@@ -224,10 +261,14 @@ namespace ClientState {
                 client.kwinClient.skipSwitcher = true;
             }
 
+            if (config.undecorate) {
+                // karusel undecorates every window in the tape - qt, kde, gtk
+                // (server-side decorations) and everything else
+                client.kwinClient.noBorder = true;
+            }
+
             if (client.kwinClient.fullScreen) {
-                if (config.maximizedKeepAbove) {
-                    client.kwinClient.keepAbove = true;
-                }
+                // fullscreen windows have no keep-below
             } else {
                 if (config.tiledKeepBelow) {
                     client.kwinClient.keepBelow = true;
@@ -244,6 +285,11 @@ namespace ClientState {
         private static restoreClientAfterTiling(client: ClientWrapper, config: LayoutConfig, defaultState: Tiled.WindowState, screenSize: QmlRect) {
             if (config.skipSwitcher) {
                 client.kwinClient.skipSwitcher = defaultState.skipSwitcher;
+            }
+            if (config.undecorate) {
+                // a floating window gets its decorations back so it can be
+                // moved and resized by its titlebar, like Hyprland's hyprbars
+                client.kwinClient.noBorder = defaultState.noBorder;
             }
             if (config.tiledKeepBelow) {
                 client.kwinClient.keepBelow = false;
@@ -262,6 +308,7 @@ namespace ClientState {
     namespace Tiled {
         export interface WindowState {
             skipSwitcher: boolean;
+            noBorder: boolean;
         }
     }
 }

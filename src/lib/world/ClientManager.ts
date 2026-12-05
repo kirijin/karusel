@@ -1,11 +1,11 @@
 class ClientManager {
     private readonly config: ClientManager.Config;
     private readonly clientMap: Map<KwinClient, ClientWrapper>;
-    private lastFocusedClient: KwinClient|null;
+    private lastFocusedClient: KwinClient | null;
     private readonly windowRuleEnforcer: WindowRuleEnforcer;
 
     constructor(
-        config: Config,
+        config: ClientManager.Config,
         private readonly world: World,
         private readonly desktopManager: DesktopManager,
         private readonly pinManager: PinManager,
@@ -43,7 +43,7 @@ class ClientManager {
             console.assert(Clients.canTileNow(kwinClient));
             constructState = (client: ClientWrapper) => new ClientState.Tiled(this.world, client, desktop!.grid);
         } else {
-            constructState = (client: ClientWrapper) => new ClientState.Floating(this.world, client, this.config, false);
+            constructState = (client: ClientWrapper) => new ClientState.Floating(this.world, client, false);
         }
 
         const client = new ClientWrapper(
@@ -111,7 +111,7 @@ class ClientManager {
         if (client.stateManager.getState() instanceof ClientState.Floating) {
             return;
         }
-        client.stateManager.setState(() => new ClientState.Floating(this.world, client, this.config, true), FocusPassing.Type.None);
+        client.stateManager.setState(() => new ClientState.Floating(this.world, client, true), FocusPassing.Type.None);
     }
 
     public tileKwinClient(kwinClient: KwinClient, grid: Grid) {
@@ -140,7 +140,7 @@ class ClientManager {
             kwinClient.tile = null;
             return;
         }
-        client.stateManager.setState(() => new ClientState.Pinned(this.world, this.pinManager, this.desktopManager, kwinClient, this.config), FocusPassing.Type.None);
+        client.stateManager.setState(() => new ClientState.Pinned(this.world, this.pinManager, this.desktopManager, kwinClient), FocusPassing.Type.None);
         this.pinManager.addClient(kwinClient);
         for (const desktop of this.desktopManager.getDesktopsForClient(kwinClient)) {
             desktop.onPinsChanged();
@@ -153,7 +153,7 @@ class ClientManager {
             return;
         }
         console.assert(client.stateManager.getState() instanceof ClientState.Pinned);
-        client.stateManager.setState(() => new ClientState.Floating(this.world, client, this.config, false), FocusPassing.Type.None);
+        client.stateManager.setState(() => new ClientState.Floating(this.world, client, false), FocusPassing.Type.None);
         this.pinManager.removeClient(kwinClient);
         for (const desktop of this.desktopManager.getDesktopsForClient(kwinClient)) {
             desktop.onPinsChanged();
@@ -175,7 +175,7 @@ class ClientManager {
             }
             client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
         } else if (clientState instanceof ClientState.Tiled) {
-            client.stateManager.setState(() => new ClientState.Floating(this.world, client, this.config, true), FocusPassing.Type.None);
+            client.stateManager.setState(() => new ClientState.Floating(this.world, client, true), FocusPassing.Type.None);
         }
     }
 
@@ -183,6 +183,11 @@ class ClientManager {
         return this.clientMap.has(kwinClient);
     }
 
+    // Hyprland focusOnInput, input mode resolution:
+    //  - a pending mode (set by a keybind action or the focus passer) wins
+    //  - otherwise: follow_focus 0 -> no tape motion ever; cursor inside the
+    //    window -> click (follow_focus 1) or soft (follow_focus 2); any other
+    //    activation (app grabs focus) -> soft
     public onClientFocused(kwinClient: KwinClient) {
         this.lastFocusedClient = kwinClient;
         const window = this.findTiledWindow(kwinClient);
@@ -190,10 +195,26 @@ class ClientManager {
             return;
         }
 
+        const mode = this.resolveFocusInputMode(kwinClient);
+        window.column.grid.desktop.focusInputMode = mode;
         window.onFocused();
-        if (this.config.cursorFollowsFocus) {
-            this.moveCursorToWindow(window);
+    }
+
+    private resolveFocusInputMode(kwinClient: KwinClient) {
+        const pending = this.world.consumePendingFocusMode();
+        if (pending !== null && pending !== "none") {
+            return pending;
         }
+
+        if (this.config.followFocus === 0) {
+            return "none";
+        }
+
+        if (rectContainsPoint(roundQtRect(kwinClient.frameGeometry), Workspace.cursorPos)) {
+            return this.config.followFocus === 1 ? "click" : "soft";
+        }
+
+        return "soft";
     }
 
     public findTiledWindow(kwinClient: KwinClient) {
@@ -205,7 +226,7 @@ class ClientManager {
         return this.findTiledWindowOfClient(client);
     }
 
-    private findTiledWindowOfClient(client: ClientWrapper): Window|null {
+    private findTiledWindowOfClient(client: ClientWrapper): Window | null {
         const clientState = client.stateManager.getState();
         if (clientState instanceof ClientState.Tiled) {
             return clientState.window;
@@ -225,19 +246,11 @@ class ClientManager {
     public destroy() {
         this.removeAllClients();
     }
-
-    private moveCursorToWindow(window: Window) {
-        const cursorAlreadyOnWindow = rectContainsPoint(roundQtRect(window.client.kwinClient.frameGeometry), Workspace.cursorPos);
-        if (cursorAlreadyOnWindow) {
-            return;
-        }
-        moveCursorToFocus.call();
-    }
 }
 
 namespace ClientManager {
     export interface Config {
-        floatingKeepAbove: boolean;
-        cursorFollowsFocus: boolean;
+        followFocus: number; // 0 no motion, 1 clicks move, 2 focus-follows-mouse
+        windowRules: string;
     }
 }

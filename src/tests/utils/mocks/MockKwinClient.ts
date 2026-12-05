@@ -32,6 +32,7 @@ class MockKwinClient {
     private _desktops: KwinDesktop[] = [];
     private _tile: Tile|null = null;
     public opacity = 1.0;
+    public noBorder = false;
 
     public readonly fullScreenChanged = new MockQSignal<[]>();
     public readonly desktopsChanged = new MockQSignal<[]>();

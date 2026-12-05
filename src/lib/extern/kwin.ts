@@ -86,6 +86,7 @@ interface KwinClient {
     desktops: KwinDesktop[]; // empty array means all desktops
     tile: Tile|null;
     opacity: number;
+    noBorder: boolean;
 
     readonly fullScreenChanged: QSignal<[]>;
     readonly desktopsChanged: QSignal<[]>;

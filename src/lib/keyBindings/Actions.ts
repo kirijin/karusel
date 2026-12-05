@@ -1,176 +1,79 @@
 class Actions {
     constructor(
         private readonly config: Actions.Config,
+        private readonly world: World,
     ) {}
 
+    // Hyprland's focus dispatcher: keyboard focus moves always drive the tape
+    // (INPUT_MODE_HARD) and warp the pointer to the focused window
+    private focusWindow(window: Window) {
+        this.world.setPendingFocusMode("hard");
+        window.focus();
+    }
+
+    // Hyprland SColumnData::idxForHeight: insertion index under the pointer -
+    // the number of windows whose top edge is above the given y
+    private static idxForHeight(column: Column, y: number) {
+        let index = 0;
+        for (const candidate of column.getWindows()) {
+            if (candidate.client.kwinClient.frameGeometry.y < y) {
+                index++;
+            }
+        }
+        return index;
+    }
+
+    private wrapLeft(column: Column, grid: Grid) {
+        // wrap_focus: the focus wrap for the edges of the tape
+        return grid.getLeftColumn(column) ?? (this.config.wrapFocus ? grid.getLastColumn() : null);
+    }
+
+    private wrapRight(column: Column, grid: Grid) {
+        return grid.getRightColumn(column) ?? (this.config.wrapFocus ? grid.getFirstColumn() : null);
+    }
+
+    // layoutmsg "focus l/r": move to the neighboring column, pick the best
+    // window (findBestNeighbor), center/fit the tape, focus it
     public readonly focusLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const leftColumn = grid.getLeftColumn(column);
-        if (leftColumn === null) {
+        const targetColumn = this.wrapLeft(column, grid);
+        if (targetColumn === null) {
             return;
         }
-        leftColumn.getWindowToFocus().focus();
+        const target = grid.findBestNeighbor(window, targetColumn);
+        grid.desktop.tape.centerOrFitStrip(grid.tape.index(targetColumn));
+        grid.desktop.onLayoutChanged();
+        this.focusWindow(target);
     };
 
     public readonly focusRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const rightColumn = grid.getRightColumn(column);
-        if (rightColumn === null) {
+        const targetColumn = this.wrapRight(column, grid);
+        if (targetColumn === null) {
             return;
         }
-        rightColumn.getWindowToFocus().focus();
+        const target = grid.findBestNeighbor(window, targetColumn);
+        grid.desktop.tape.centerOrFitStrip(grid.tape.index(targetColumn));
+        grid.desktop.onLayoutChanged();
+        this.focusWindow(target);
     };
 
+    // layoutmsg "focus u/d" semantics: move within the column, wrapping around
+    // (Hyprland's no_focus_fallback = false)
     public readonly focusUp = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
         const aboveWindow = column.getAboveWindow(window);
-        if (aboveWindow === null) {
-            return;
+        if (aboveWindow !== null) {
+            this.focusWindow(aboveWindow);
+        } else {
+            this.focusWindow(column.getLastWindow());
         }
-        aboveWindow.focus();
     };
 
     public readonly focusDown = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
         const belowWindow = column.getBelowWindow(window);
-        if (belowWindow === null) {
-            return;
-        }
-        belowWindow.focus();
-    };
-
-    public readonly focusNext = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const belowWindow = column.getBelowWindow(window);
         if (belowWindow !== null) {
-            belowWindow.focus();
+            this.focusWindow(belowWindow);
         } else {
-            const rightColumn = grid.getRightColumn(column);
-            if (rightColumn === null) {
-                return;
-            }
-            rightColumn.getFirstWindow().focus();
+            this.focusWindow(column.getFirstWindow());
         }
-    };
-
-    public readonly focusPrevious = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const aboveWindow = column.getAboveWindow(window);
-        if (aboveWindow !== null) {
-            aboveWindow.focus();
-        } else {
-            const leftColumn = grid.getLeftColumn(column);
-            if (leftColumn === null) {
-                return;
-            }
-            leftColumn.getLastWindow().focus();
-        }
-    };
-
-    public readonly focusStart = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
-            return;
-        }
-        const grid = desktop.grid;
-        const firstColumn = grid.getFirstColumn();
-        if (firstColumn === null) {
-            return;
-        }
-        firstColumn.getWindowToFocus().focus();
-    };
-
-    public readonly focusEnd = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
-            return;
-        }
-        const grid = desktop.grid;
-        const lastColumn = grid.getLastColumn();
-        if (lastColumn === null) {
-            return;
-        }
-        lastColumn.getWindowToFocus().focus();
-    };
-
-    public readonly windowMoveLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        if (column.getWindowCount() === 1) {
-            // move from own column into existing column
-            const leftColumn = grid.getLeftColumn(column);
-            if (leftColumn === null) {
-                return;
-            }
-            window.moveToColumn(leftColumn, true, FocusPassing.Type.None);
-            grid.desktop.autoAdjustScroll();
-        } else {
-            // move from shared column into own column
-            const newColumn = new Column(grid, grid.getLeftColumn(column));
-            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-        }
-    };
-
-    public readonly windowMoveRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid, bottom = true) => {
-        if (column.getWindowCount() === 1) {
-            // move from own column into existing column
-            const rightColumn = grid.getRightColumn(column);
-            if (rightColumn === null) {
-                return;
-            }
-            window.moveToColumn(rightColumn, bottom, FocusPassing.Type.None);
-            grid.desktop.autoAdjustScroll();
-        } else {
-            // move from shared column into own column
-            const newColumn = new Column(grid, column);
-            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-        }
-    };
-
-    // TODO (optimization): only arrange moved windows
-    public readonly windowMoveUp = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.moveWindowUp(window);
-    };
-
-    // TODO (optimization): only arrange moved windows
-    public readonly windowMoveDown = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.moveWindowDown(window);
-    };
-
-    public readonly windowMoveNext = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const canMoveDown = window !== column.getLastWindow();
-        if (canMoveDown) {
-            column.moveWindowDown(window);
-        } else {
-            this.windowMoveRight(cm, dm, window, column, grid, false);
-        }
-    };
-
-    public readonly windowMovePrevious = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const canMoveUp = window !== column.getFirstWindow();
-        if (canMoveUp) {
-            column.moveWindowUp(window);
-        } else {
-            this.windowMoveLeft(cm, dm, window, column, grid);
-        }
-    };
-
-    public readonly windowMoveStart = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const newColumn = new Column(grid, null);
-        window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-    };
-
-    public readonly windowMoveEnd = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const newColumn = new Column(grid, grid.getLastColumn());
-        window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-    };
-
-    public readonly windowHeightIncreaseUp = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        window.column.adjustWindowHeight(
-            window,
-            this.config.verticalResizeStep,
-            true,
-        );
-    };
-
-    public readonly windowHeightIncreaseDown = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        window.column.adjustWindowHeight(
-            window,
-            this.config.verticalResizeStep,
-            false,
-        );
     };
 
     public readonly windowToggleFloating = (cm: ClientManager, dm: DesktopManager) => {
@@ -180,366 +83,391 @@ class Actions {
         cm.toggleFloatingClient(Workspace.activeWindow);
     };
 
-    public readonly columnMoveLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        grid.moveColumnLeft(column);
+    // Hyprland moveTargetTo l/r: move the window to the neighboring column,
+    // placed under the pointer; the edge alone is not moved (no dangling
+    // single-window column), and a non-existing neighbor spawns a fresh column
+    public readonly windowMoveLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const leftColumn = grid.getLeftColumn(column);
+        if (leftColumn === null && grid.getFirstColumn() === column && column.getWindowCount() === 1) {
+            return;
+        }
+
+        if (leftColumn === null) {
+            // fresh column at the start of the tape
+            const newColumn = new Column(grid, null, grid.config.columnWidth);
+            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+            grid.desktop.centerOrFitVisibleColumn(newColumn);
+            return;
+        }
+
+        const insertIndex = Actions.idxForHeight(leftColumn, Workspace.cursorPos.y);
+        window.moveToColumnAtIndex(leftColumn, insertIndex, FocusPassing.Type.None);
+        grid.desktop.centerOrFitVisibleColumn(leftColumn);
     };
 
-    public readonly columnMoveRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        grid.moveColumnRight(column);
+    public readonly windowMoveRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const rightColumn = grid.getRightColumn(column);
+        if (rightColumn === null && grid.getLastColumn() === column && column.getWindowCount() === 1) {
+            return;
+        }
+
+        if (rightColumn === null) {
+            // fresh column at the end of the tape
+            const newColumn = new Column(grid, grid.getLastColumn(), grid.config.columnWidth);
+            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+            grid.desktop.centerOrFitVisibleColumn(newColumn);
+            return;
+        }
+
+        const insertIndex = Actions.idxForHeight(rightColumn, Workspace.cursorPos.y);
+        window.moveToColumnAtIndex(rightColumn, insertIndex, FocusPassing.Type.None);
+        grid.desktop.centerOrFitVisibleColumn(rightColumn);
     };
 
-    public readonly columnMoveStart = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        grid.moveColumn(column, null);
+    // Hyprland SColumnData::up/down: swap the window with its neighbor
+    public readonly windowMoveUp = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        column.moveWindowUp(window);
     };
 
-    public readonly columnMoveEnd = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        grid.moveColumn(column, grid.getLastColumn());
+    public readonly windowMoveDown = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        column.moveWindowDown(window);
     };
 
-    public readonly columnToggleStacked = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.toggleStacked();
+    // layoutmsg swapcol l/r (wrap_swapcol wraps the ends)
+    public readonly columnSwapLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        let target = grid.getLeftColumn(column);
+        if (target === null) {
+            if (!this.config.wrapSwapcol) {
+                return;
+            }
+            target = grid.getLastColumn();
+        }
+        if (target === null || target === column) {
+            return;
+        }
+        grid.swapColumns(column, target);
     };
 
-    public readonly columnWidthIncrease = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        this.config.columnResizer.increaseWidth(column);
+    public readonly columnSwapRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        let target = grid.getRightColumn(column);
+        if (target === null) {
+            if (!this.config.wrapSwapcol) {
+                return;
+            }
+            target = grid.getFirstColumn();
+        }
+        if (target === null || target === column) {
+            return;
+        }
+        grid.swapColumns(column, target);
     };
 
-    public readonly columnWidthDecrease = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        this.config.columnResizer.decreaseWidth(column);
-    };
-
-    public readonly columnWidthMaximize = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        this.config.columnResizer.maximizeWidth(column);
-    };
-
-
-    public readonly columnWidthMinimize = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        this.config.columnResizer.minimizeWidth(column);
-    };
-
+    // layoutmsg colresize +conf / -conf: cycle the explicit column widths
     public readonly cyclePresetWidths = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const nextWidth = this.config.presetWidths.next(column.getWidth(), column.getMinWidth(), column.getMaxWidth(), grid.desktop.tilingArea.width);
-        column.setWidth(nextWidth, true);
+        const current = column.widthFraction;
+        for (const width of this.config.explicitColumnWidths) {
+            if (width > current) {
+                column.setWidthFraction(width, true);
+                return;
+            }
+        }
+        column.setWidthFraction(this.config.explicitColumnWidths[0] ?? 0.49, true);
     };
 
     public readonly cyclePresetWidthsReverse = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const nextWidth = this.config.presetWidths.prev(column.getWidth(), column.getMinWidth(), column.getMaxWidth(), grid.desktop.tilingArea.width);
-        column.setWidth(nextWidth, true);
+        const current = column.widthFraction;
+        for (let i = this.config.explicitColumnWidths.length - 1; i >= 0; i--) {
+            if (this.config.explicitColumnWidths[i] < current) {
+                column.setWidthFraction(this.config.explicitColumnWidths[i], true);
+                return;
+            }
+        }
+        column.setWidthFraction(this.config.explicitColumnWidths[this.config.explicitColumnWidths.length - 1] ?? 0.49, true);
     };
 
+    // layoutmsg colresize +/-<value> (relative to the current width)
+    public readonly columnWidthIncrease = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        column.adjustWidthFraction(this.config.columnWidthStep, true);
+    };
+
+    public readonly columnWidthDecrease = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        column.adjustWidthFraction(-this.config.columnWidthStep, true);
+    };
+
+    // layoutmsg colresize all <value>: set every column to the same width
     public readonly columnsWidthEqualize = (cm: ClientManager, dm: DesktopManager) => {
         const desktop = dm.getCurrentDesktop();
         if (desktop === undefined) {
             return;
         }
-        const visibleRange = desktop.getCurrentVisibleRange();
-        const visibleColumns = Array.from(desktop.grid.getVisibleColumns(visibleRange));
-
-        const availableSpace = desktop.tilingArea.width;
-        const gapsWidth = desktop.grid.config.gapsInnerHorizontal * (visibleColumns.length-1);
-        const widths = fillSpace(
-            availableSpace - gapsWidth,
-            visibleColumns.map(column => ({ min: column.getMinWidth(), max: column.getMaxWidth() })),
-        );
-        visibleColumns.forEach((column, index) => column.setWidth(widths[index], true));
-
-        desktop.scrollCenterRange(Range.fromRanges(
-            visibleColumns[0],
-            visibleColumns[visibleColumns.length - 1],
-        ));
+        const width = 1 / Math.max(1, desktop.grid.getColumnCount());
+        for (let i = 0; i < desktop.grid.getColumnCount(); i++) {
+            desktop.grid.getColumnAtIndex(i)?.setWidthFraction(width, false);
+        }
+        desktop.grid.tape.setOffset(0);
+        desktop.onLayoutChanged();
     };
 
-    public readonly columnsSqueezeLeft = (cm: ClientManager, dm: DesktopManager, window: Window, focusedColumn: Column, grid: Grid) => {
-        const visibleRange = grid.desktop.getCurrentVisibleRange();
-        if (!Range.contains(visibleRange, focusedColumn)) {
+    // layoutmsg "fit active": the focused column spans the full width, camera
+    // at its start
+    public readonly columnWidthMaximize = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const index = grid.tape.index(column);
+        if (index < 0) {
             return;
         }
+        column.setWidthFraction(1.0, false);
+        let offset = 0;
+        for (let i = 0; i < index; i++) {
+            offset += grid.desktop.tilingArea.width * (grid.getColumnAtIndex(i)?.widthFraction ?? 0);
+        }
+        grid.tape.setOffset(offset);
+        grid.desktop.onLayoutChanged();
+    };
 
-        const currentVisibleColumns = Array.from(grid.getVisibleColumns(visibleRange));
-        console.assert(currentVisibleColumns.includes(focusedColumn), "should at least contain the focused column");
+    // layoutmsg "fit expand": widen the focused column by the free space while
+    // keeping the visible neighbors on screen
+    public readonly fitExpand = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        let used = 0;
+        for (const other of Actions.allColumns(grid)) {
+            if (other !== column && grid.tape.isStripVisible(grid.tape.index(other))) {
+                used += other.widthFraction;
+            }
+        }
+        const remaining = clamp(1 - used, 0, 1);
+        column.setWidthFraction(remaining, false);
+        grid.tape.setOffset(0);
+        grid.desktop.centerOrFitVisibleColumn(column);
+        grid.desktop.onLayoutChanged();
+    };
 
-        const targetColumn = grid.getLeftColumn(currentVisibleColumns[0]);
-        if (targetColumn === null) {
+    // layoutmsg "fit toend": from the focused column on, split the screen
+    public readonly fitToEnd = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const index = grid.tape.index(column);
+        const count = grid.getColumnCount();
+        if (index < 0 || count === 0) {
             return;
         }
-
-        const wantedVisibleColumns = [targetColumn, ...currentVisibleColumns];
-        while (true) {
-            const success = this.squeezeColumns(wantedVisibleColumns);
-            if (success) {
-                break;
-            }
-            const removedColumn = wantedVisibleColumns.pop();
-            if (removedColumn === focusedColumn) {
-                break; // don't scroll past the currently focused column
+        const rest = count - index;
+        let offset = 0;
+        for (let i = 0; i < count; i++) {
+            const sizeFraction = i < index ? (grid.getColumnAtIndex(i)?.widthFraction ?? 0.49) : 1 / rest;
+            grid.getColumnAtIndex(i)?.setWidthFraction(sizeFraction, false);
+            if (i < index) {
+                offset += grid.desktop.tilingArea.width * sizeFraction;
             }
         }
+        grid.tape.setOffset(offset);
+        grid.desktop.onLayoutChanged();
     };
 
-    public readonly columnsSqueezeRight = (cm: ClientManager, dm: DesktopManager, window: Window, focusedColumn: Column, grid: Grid) => {
-        const visibleRange = grid.desktop.getCurrentVisibleRange();
-        if (!Range.contains(visibleRange, focusedColumn)) {
+    // layoutmsg "fit tobeg"
+    public readonly fitToBeg = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const index = grid.tape.index(column);
+        if (index < 0) {
             return;
         }
+        const countTo = index + 1;
+        for (let i = 0; i < grid.getColumnCount(); i++) {
+            grid.getColumnAtIndex(i)?.setWidthFraction(i <= index ? 1 / countTo : (grid.getColumnAtIndex(i)?.widthFraction ?? 0.49), false);
+        }
+        grid.tape.setOffset(0);
+        grid.desktop.onLayoutChanged();
+    };
 
-        const currentVisibleColumns = Array.from(grid.getVisibleColumns(visibleRange));
-        console.assert(currentVisibleColumns.includes(focusedColumn), "should at least contain the focused column");
-
-        const targetColumn = grid.getRightColumn(currentVisibleColumns[currentVisibleColumns.length-1]);
-        if (targetColumn === null) {
+    // layoutmsg "fit all"
+    public readonly fitAll = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop === undefined) {
             return;
         }
+        const count = desktop.grid.getColumnCount();
+        if (count === 0) {
+            return;
+        }
+        for (let i = 0; i < count; i++) {
+            desktop.grid.getColumnAtIndex(i)?.setWidthFraction(1 / count, false);
+        }
+        desktop.grid.tape.setOffset(0);
+        desktop.onLayoutChanged();
+    };
 
-        const wantedVisibleColumns = [...currentVisibleColumns, targetColumn];
-        while (true) {
-            const success = this.squeezeColumns(wantedVisibleColumns);
-            if (success) {
-                break;
-            }
-            const removedColumn = wantedVisibleColumns.shift();
-            if (removedColumn === focusedColumn) {
-                break; // don't scroll past the currently focused column
+    // layoutmsg "fit visible"
+    public readonly fitVisible = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop === undefined) {
+            return;
+        }
+        const visible: Column[] = [];
+        for (const column of Actions.allColumns(desktop.grid)) {
+            if (desktop.grid.tape.isStripVisible(desktop.grid.tape.index(column))) {
+                visible.push(column);
             }
         }
-    };
-
-    private readonly squeezeColumns = (columns: Column[]) => {
-        const firstColumn = columns[0];
-        const lastColumn = columns[columns.length-1];
-        const grid = firstColumn.grid;
-        const desktop = grid.desktop;
-
-        const availableSpace = desktop.tilingArea.width;
-        const gapsWidth = grid.config.gapsInnerHorizontal * (columns.length-1);
-        const columnConstraints = columns.map(column => ({ min: column.getMinWidth(), max: column.getWidth() }));
-        const minTotalWidth = gapsWidth + columnConstraints.reduce((acc, constraint) => acc + constraint.min, 0);
-        if (minTotalWidth > availableSpace) {
-            // there's nothing we can do
-            return false;
+        if (visible.length === 0) {
+            return;
         }
-
-        const widths = fillSpace(availableSpace - gapsWidth, columnConstraints);
-        columns.forEach((column, index) => column.setWidth(widths[index], true));
-        desktop.scrollCenterRange(Range.fromRanges(firstColumn, lastColumn));
-        return true;
+        const firstIndex = desktop.grid.tape.index(visible[0]);
+        let offset = 0;
+        for (let i = 0; i < firstIndex; i++) {
+            offset += desktop.tilingArea.width * (desktop.grid.getColumnAtIndex(i)?.widthFraction ?? 0);
+        }
+        for (const column of visible) {
+            column.setWidthFraction(1 / visible.length, false);
+        }
+        desktop.grid.tape.setOffset(offset);
+        desktop.onLayoutChanged();
     };
 
-    public readonly gridScrollLeft = (cm: ClientManager, dm: DesktopManager) => {
-        this.gridScroll(dm, -this.config.manualScrollStep);
+    // layoutmsg "center": center the focused column
+    public readonly columnCenter = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        grid.tape.centerStrip(grid.tape.index(column));
+        grid.desktop.onLayoutChanged();
     };
 
-    public readonly gridScrollRight = (cm: ClientManager, dm: DesktopManager) => {
-        this.gridScroll(dm, this.config.manualScrollStep);
+    // layoutmsg "fit_into_view": fit the focused column into view
+    public readonly fitIntoView = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        grid.desktop.centerOrFitVisibleColumn(column);
     };
 
-    private readonly gridScroll = (desktopManager: DesktopManager, amount: number) => {
-        const desktop = desktopManager.getCurrentDesktop();
+    // layoutmsg "expel": the last window of the focused column moves to its
+    // own new column after the current one
+    public readonly windowExpel = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        if (column.getWindowCount() < 2) {
+            return;
+        }
+        const target = column.getLastWindow();
+        const newColumn = new Column(grid, column, grid.config.columnWidth);
+        target.moveToColumn(newColumn, true, FocusPassing.Type.None);
+        grid.desktop.centerOrFitVisibleColumn(newColumn);
+    };
+
+    // layoutmsg "promote": the focused window moves to its own new column
+    // after the current one
+    public readonly windowPromote = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const newColumn = new Column(grid, column, grid.config.columnWidth);
+        window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+        grid.desktop.centerOrFitVisibleColumn(newColumn);
+    };
+
+    // layoutmsg "consume": the first window of the next column joins this one
+    public readonly windowConsume = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const nextColumn = grid.getRightColumn(column);
+        if (nextColumn === null) {
+            return;
+        }
+        const target = nextColumn.getFirstWindow();
+        target.moveToColumn(column, true, FocusPassing.Type.None);
+        grid.desktop.centerOrFitVisibleColumn(column);
+    };
+
+    // layoutmsg "consume_or_expel prev/next"
+    public readonly consumeOrExpel = (prev: boolean) => {
+        return (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+            if (column.getWindowCount() > 1) {
+                const newColumn = prev
+                    ? new Column(grid, grid.getLeftColumn(column) ?? null, grid.config.columnWidth)
+                    : new Column(grid, column, grid.config.columnWidth);
+                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+                grid.desktop.centerOrFitVisibleColumn(newColumn);
+            } else {
+                const adjacent = prev ? grid.getLeftColumn(column) : grid.getRightColumn(column);
+                if (adjacent === null) {
+                    return;
+                }
+                window.moveToColumn(adjacent, true, FocusPassing.Type.None);
+                grid.desktop.centerOrFitVisibleColumn(adjacent);
+            }
+        };
+    };
+
+    // layoutmsg "move -col/+col": jump one column, focusing its edge window
+    // (+col focuses the first window, -col the last, like Hyprland)
+    public readonly scrollLeftColumn = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop === undefined) {
+            return;
+        }
+        const focusedColumn = desktop.grid.getLastFocusedColumn();
+        if (focusedColumn === null) {
+            return;
+        }
+        const target = desktop.grid.getLeftColumn(focusedColumn);
+        if (target === null) {
+            return;
+        }
+        desktop.tape.centerOrFitStrip(desktop.grid.tape.index(target));
+        desktop.onLayoutChanged();
+        this.focusWindow(target.getLastWindow());
+    };
+
+    public readonly scrollRightColumn = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop === undefined) {
+            return;
+        }
+        const focusedColumn = desktop.grid.getLastFocusedColumn();
+        if (focusedColumn === null) {
+            return;
+        }
+        const target = desktop.grid.getRightColumn(focusedColumn);
+        if (target === null) {
+            return;
+        }
+        desktop.tape.centerOrFitStrip(desktop.grid.tape.index(target));
+        desktop.onLayoutChanged();
+        this.focusWindow(target.getFirstWindow());
+    };
+
+    // layoutmsg "move +/-px": shift the tape by a fixed amount
+    public readonly scrollLeft = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
         if (desktop !== undefined) {
-            desktop.adjustScroll(amount, false);
+            desktop.adjustScroll(-this.config.scrollStep, false);
         }
     };
 
-    public readonly gridScrollStart = (cm: ClientManager, dm: DesktopManager) => {
+    public readonly scrollRight = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop !== undefined) {
+            desktop.adjustScroll(this.config.scrollStep, false);
+        }
+    };
+
+    // snapToGrid: snap the tape to the nearest column (fit/center per method)
+    public readonly snapToGrid = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop !== undefined) {
+            desktop.snapToGrid();
+        }
+    };
+
+    // layoutmsg "inhibit_scroll": freeze the tape for the current workspace
+    public readonly inhibitScroll = (cm: ClientManager, dm: DesktopManager) => {
         const desktop = dm.getCurrentDesktop();
         if (desktop === undefined) {
             return;
         }
-        const grid = desktop.grid;
-        const firstColumn = grid.getFirstColumn();
-        if (firstColumn === null) {
-            return;
-        }
-        grid.desktop.scrollToColumn(firstColumn, false);
+        desktop.inhibitScroll();
     };
 
-    public readonly gridScrollEnd = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
-            return;
+    private static allColumns(grid: Grid) {
+        const columns: Column[] = [];
+        for (let i = 0; i < grid.getColumnCount(); i++) {
+            const column = grid.getColumnAtIndex(i);
+            if (column !== null) {
+                columns.push(column);
+            }
         }
-        const grid = desktop.grid;
-        const lastColumn = grid.getLastColumn();
-        if (lastColumn === null) {
-            return;
-        }
-        grid.desktop.scrollToColumn(lastColumn, false);
-    };
-
-    public readonly gridScrollFocused = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const scrollAmount = Range.minus(column, grid.desktop.getCurrentVisibleRange());
-        if (scrollAmount !== 0) {
-            grid.desktop.adjustScroll(scrollAmount, true);
-        } else {
-            grid.desktop.scrollToColumn(column, true);
-        }
-    };
-
-    public readonly gridScrollLeftColumn = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
-            return;
-        }
-        const grid = desktop.grid;
-        const column = grid.getLeftmostVisibleColumn(grid.desktop.getCurrentVisibleRange());
-        if (column === null) {
-            return;
-        }
-
-        const leftColumn = grid.getLeftColumn(column);
-        if (leftColumn === null) {
-            return;
-        }
-
-        grid.desktop.scrollToColumn(leftColumn, false);
-    };
-
-    public readonly gridScrollRightColumn = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
-            return;
-        }
-        const grid = desktop.grid;
-        const column = grid.getRightmostVisibleColumn(grid.desktop.getCurrentVisibleRange());
-        if (column === null) {
-            return;
-        }
-
-        const rightColumn = grid.getRightColumn(column);
-        if (rightColumn === null) {
-            return;
-        }
-
-        grid.desktop.scrollToColumn(rightColumn, false);
-    };
-
-    public readonly screenSwitch = (cm: ClientManager, dm: DesktopManager) => {
-        dm.selectScreen(Workspace.activeScreen);
-    };
-
-    public readonly focus = (columnIndex: number, cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
-            return;
-        }
-        const grid = desktop.grid;
-        const targetColumn = grid.getColumnAtIndex(columnIndex);
-        if (targetColumn === null) {
-            return;
-        }
-        targetColumn.getWindowToFocus().focus();
-    };
-
-    public readonly windowMoveToColumn = (columnIndex: number, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const targetColumn = grid.getColumnAtIndex(columnIndex);
-        if (targetColumn === null) {
-            return;
-        }
-        window.moveToColumn(targetColumn, true, FocusPassing.Type.None);
-        grid.desktop.autoAdjustScroll();
-    };
-
-    public readonly columnMoveToColumn = (columnIndex: number, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const targetColumn = grid.getColumnAtIndex(columnIndex);
-        if (targetColumn === null || targetColumn === column) {
-            return;
-        }
-        if (targetColumn.isToTheRightOf(column)) {
-            grid.moveColumn(column, targetColumn);
-        } else {
-            grid.moveColumn(column, grid.getLeftColumn(targetColumn));
-        }
-    };
-
-    public readonly columnMoveToDesktop = (desktopIndex: number, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
-        const kwinDesktop = Workspace.desktops[desktopIndex];
-        if (kwinDesktop === undefined) {
-            return;
-        }
-        const newDesktop = dm.getDesktopInCurrentActivity(kwinDesktop);
-        if (newDesktop === undefined) {
-            return;
-        }
-        const newGrid = newDesktop.grid;
-        if (newGrid === null || newGrid === oldGrid) {
-            return;
-        }
-        column.moveToGrid(newGrid, newGrid.getLastColumn());
-    };
-
-    public readonly columnMoveToNextDesktop = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
-        const currentDesktopIndex = Workspace.desktops.indexOf(oldGrid.desktop.kwinDesktop);
-        if (currentDesktopIndex < 0) {
-            return;
-        }
-        const targetDesktopIndex = currentDesktopIndex + 1;
-        if (targetDesktopIndex >= Workspace.desktops.length) {
-            return;
-        }
-        this.columnMoveToDesktop(targetDesktopIndex, cm, dm, window, column, oldGrid);
-    };
-
-    public readonly columnMoveToPreviousDesktop = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
-        const currentDesktopIndex = Workspace.desktops.indexOf(oldGrid.desktop.kwinDesktop);
-        const targetDesktopIndex = currentDesktopIndex - 1;
-        if (targetDesktopIndex < 0) {
-            return;
-        }
-        this.columnMoveToDesktop(targetDesktopIndex, cm, dm, window, column, oldGrid);
-    };
-
-    public readonly tailMoveToDesktop = (desktopIndex: number, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
-        const kwinDesktop = Workspace.desktops[desktopIndex];
-        if (kwinDesktop === undefined) {
-            return;
-        }
-        const newDesktop = dm.getDesktopInCurrentActivity(kwinDesktop);
-        if (newDesktop === undefined) {
-            return;
-        }
-        const newGrid = newDesktop.grid;
-        if (newGrid === null || newGrid === oldGrid) {
-            return;
-        }
-        oldGrid.evacuateTail(newGrid, column);
-    };
-
-    public readonly tailMoveToNextDesktop = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
-        const currentDesktopIndex = Workspace.desktops.indexOf(oldGrid.desktop.kwinDesktop);
-        if (currentDesktopIndex < 0) {
-            return;
-        }
-        const targetDesktopIndex = currentDesktopIndex + 1;
-        if (targetDesktopIndex >= Workspace.desktops.length) {
-            return;
-        }
-        this.tailMoveToDesktop(targetDesktopIndex, cm, dm, window, column, oldGrid);
-    };
-
-    public readonly tailMoveToPreviousDesktop = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
-        const currentDesktopIndex = Workspace.desktops.indexOf(oldGrid.desktop.kwinDesktop);
-        const targetDesktopIndex = currentDesktopIndex - 1;
-        if (targetDesktopIndex < 0) {
-            return;
-        }
-        this.tailMoveToDesktop(targetDesktopIndex, cm, dm, window, column, oldGrid);
-    };
+        return columns;
+    }
 }
 
 namespace Actions {
     export interface Config {
-        manualScrollStep: number;
-        presetWidths: {
-            next: (currentWidth: number, minWidth: number, maxWidth: number, tilingAreaWidth: number) => number;
-            prev: (currentWidth: number, minWidth: number, maxWidth: number, tilingAreaWidth: number) => number
-        };
-        verticalResizeStep: number;
-        columnResizer: ColumnResizer;
-    }
-
-    export interface ColumnResizer {
-        increaseWidth(column: Column): void;
-        decreaseWidth(column: Column): void;
-        maximizeWidth(column: Column): void;
-        minimizeWidth(column: Column): void;
+        wrapFocus: boolean;
+        wrapSwapcol: boolean;
+        explicitColumnWidths: number[];
+        columnWidthStep: number;
+        scrollStep: number;
     }
 }

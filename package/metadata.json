@@ -1,15 +1,15 @@
 {
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
-        "Name": "Karousel",
-        "Description": "Scrollable tiling extension for KWin",
+        "Name": "Karusel",
+        "Description": "Hyprland's scrolling layout for KWin, with Omarchy's defaults",
         "Icon": "preferences-system-windows",
         "Authors": [{
             "Email": "peter.fajdiga@gmail.com",
-            "Name": "Peter Fajdiga"
+            "Name": "Peter Fajdiga (karousel)"
         }],
-        "Id": "karousel",
-        "Version": "0.18",
+        "Id": "karusel",
+        "Version": "0.1.0",
         "License": "GPLv3",
         "Website": "https://github.com/peterfajdiga/karousel",
         "BugReportUrl": "https://github.com/peterfajdiga/karousel/issues"

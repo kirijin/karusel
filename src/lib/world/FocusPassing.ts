@@ -8,8 +8,13 @@ namespace FocusPassing {
     export class Passer {
         private currentRequest: Request | null = null;
 
+        constructor(private readonly onRequest?: () => void) {}
+
         public request(target: KwinClient) {
             this.currentRequest = new Request(target, Date.now());
+            if (this.onRequest !== undefined) {
+                this.onRequest();
+            }
         }
 
         public clear() {

@@ -1,27 +1,27 @@
 import QtQuick 6.0
 import org.kde.kwin 3.0
 import org.kde.notification 1.0
-import "../code/main.js" as Karousel
+import "../code/main.js" as Karusel
 
 Item {
     id: qmlBase
 
-    property var karouselInstance
+    property var karuselInstance
 
     Component.onCompleted: {
-        qmlBase.karouselInstance = Karousel.init();
+        qmlBase.karuselInstance = Karusel.init();
     }
 
     Component.onDestruction: {
-        qmlBase.karouselInstance.destroy();
+        qmlBase.karuselInstance.destroy();
     }
 
     Notification {
         id: notificationInvalidTiledDesktops
         componentName: "plasma_workspace"
         eventId: "notification"
-        title: "Karousel"
-        text: "Your Tiled Desktops regex is malformed, please review your Karousel configuration"
+        title: "Karusel"
+        text: "Your Tiled Desktops regex is malformed, please review your Karusel configuration"
         flags: Notification.Persistent
         urgency: Notification.HighUrgency
     }
@@ -30,18 +30,8 @@ Item {
         id: notificationInvalidWindowRules
         componentName: "plasma_workspace"
         eventId: "notification"
-        title: "Karousel"
-        text: "Your Window Rules JSON is malformed, please review your Karousel configuration"
-        flags: Notification.Persistent
-        urgency: Notification.HighUrgency
-    }
-
-    Notification {
-        id: notificationInvalidPresetWidths
-        componentName: "plasma_workspace"
-        eventId: "notification"
-        title: "Karousel"
-        text: "Your preset widths are malformed, please review your Karousel configuration"
+        title: "Karusel"
+        text: "Your Window Rules JSON is malformed, please review your Karusel configuration"
         flags: Notification.Persistent
         urgency: Notification.HighUrgency
     }
@@ -49,17 +39,17 @@ Item {
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Direction.Left
         fingerCount: 3
-        onActivated: qmlBase.karouselInstance.gestureScrollFinish()
-        onCancelled: qmlBase.karouselInstance.gestureScrollFinish()
-        onProgressChanged: qmlBase.karouselInstance.gestureScroll(-progress)
+        onActivated: qmlBase.karuselInstance.gestureScrollFinish()
+        onCancelled: qmlBase.karuselInstance.gestureScrollFinish()
+        onProgressChanged: qmlBase.karuselInstance.gestureScroll(-progress)
     }
 
     SwipeGestureHandler {
         direction: SwipeGestureHandler.Direction.Right
         fingerCount: 3
-        onActivated: qmlBase.karouselInstance.gestureScrollFinish()
-        onCancelled: qmlBase.karouselInstance.gestureScrollFinish()
-        onProgressChanged: qmlBase.karouselInstance.gestureScroll(progress)
+        onActivated: qmlBase.karuselInstance.gestureScrollFinish()
+        onCancelled: qmlBase.karuselInstance.gestureScrollFinish()
+        onProgressChanged: qmlBase.karuselInstance.gestureScroll(progress)
     }
 
     DBusCall {

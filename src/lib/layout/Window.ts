@@ -1,13 +1,11 @@
 class Window {
     public column: Column;
     public readonly client: ClientWrapper;
-    public height: number;
     public readonly focusedState: Window.State;
     private skipArrange: boolean;
 
     constructor(client: ClientWrapper, column: Column) {
         this.client = client;
-        this.height = client.kwinClient.frameGeometry.height.round();
 
         let maximizedMode = this.client.getMaximizedMode();
         if (maximizedMode === undefined) {
@@ -30,6 +28,16 @@ class Window {
         this.column.onWindowRemoved(this, passFocus);
         this.column = targetColumn;
         targetColumn.onWindowAdded(this, bottom);
+    }
+
+    // Hyprland DnD: move into a column at a given position (pointer drop)
+    public moveToColumnAtIndex(targetColumn: Column, index: number, passFocus: FocusPassing.Type) {
+        if (targetColumn === this.column) {
+            return;
+        }
+        this.column.onWindowRemoved(this, passFocus);
+        this.column = targetColumn;
+        targetColumn.onWindowAdded(this, false, index);
     }
 
     public arrange(x: number, y: number, width: number, height: number) {
@@ -102,9 +110,6 @@ class Window {
         if (this.column.grid.config.tiledKeepBelow) {
             this.client.kwinClient.keepBelow = !maximized;
         }
-        if (this.column.grid.config.maximizedKeepAbove) {
-            this.client.kwinClient.keepAbove = maximized;
-        }
         if (this.isFocused()) {
             this.focusedState.maximizedMode = maximizedMode;
         }
@@ -116,9 +121,6 @@ class Window {
         if (this.column.grid.config.tiledKeepBelow) {
             this.client.kwinClient.keepBelow = !fullScreen;
         }
-        if (this.column.grid.config.maximizedKeepAbove) {
-            this.client.kwinClient.keepAbove = fullScreen;
-        }
         if (this.isFocused()) {
             this.focusedState.fullScreen = fullScreen;
         }
@@ -126,8 +128,8 @@ class Window {
     }
 
     public onFrameGeometryChanged() {
-        const newGeometry = this.client.kwinClient.frameGeometry;
-        this.column.onWindowWidthChanged(newGeometry.width.round(), true);
+        // a tiled window resized by the app is put back by the next arrange
+        // (Hyprland does the same: tiled geometry is layout-owned)
         this.column.grid.desktop.onLayoutChanged();
     }
 

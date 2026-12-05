@@ -58,116 +58,58 @@ const defaultWindowRules = `[
     }
 ]`;
 
+// The configuration surface mirrors Hyprland's scrolling layout options; every
+// default is Omarchy's shipped value ("no tweaks").
 const configDef = [
     {
-        name: "gapsOuterTop",
-        type: "UInt",
-        default: 16,
+        name: "columnWidth",
+        type: "Double",
+        default: 0.49,
     },
     {
-        name: "gapsOuterBottom",
-        type: "UInt",
-        default: 16,
+        name: "focusFitMethod",
+        type: "Int",
+        default: 1,
     },
     {
-        name: "gapsOuterLeft",
-        type: "UInt",
-        default: 16,
+        name: "followFocus",
+        type: "Int",
+        default: 1,
     },
     {
-        name: "gapsOuterRight",
-        type: "UInt",
-        default: 16,
+        name: "followMinVisible",
+        type: "Double",
+        default: 0.4,
     },
     {
-        name: "gapsInnerHorizontal",
-        type: "UInt",
-        default: 8,
+        name: "wrapFocus",
+        type: "Bool",
+        default: true,
     },
     {
-        name: "gapsInnerVertical",
-        type: "UInt",
-        default: 8,
+        name: "wrapSwapcol",
+        type: "Bool",
+        default: true,
     },
     {
-        name: "stackOffsetX",
-        type: "UInt",
-        default: 8,
-    },
-    {
-        name: "stackOffsetY",
-        type: "UInt",
-        default: 32,
-    },
-    {
-        name: "manualScrollStep",
-        type: "UInt",
-        default: 200,
-    },
-    {
-        name: "presetWidths",
+        name: "explicitColumnWidths",
         type: "String",
-        default: "50%, 100%",
+        default: "0.333, 0.5, 0.667, 1.0",
     },
     {
-        name: "verticalResizeStep",
-        type: "UInt",
-        default: 32,
-    },
-    {
-        name: "offScreenOpacity",
-        type: "UInt",
-        default: 100,
-    },
-    {
-        name: "untileOnDrag",
+        name: "fullscreenOnOneColumn",
         type: "Bool",
         default: true,
     },
     {
-        name: "cursorFollowsFocus",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "stackColumnsByDefault",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "resizeNeighborColumn",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "reMaximize",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "skipSwitcher",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "scrollingLazy",
-        type: "Bool",
-        default: true,
-    },
-    {
-        name: "scrollingCentered",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "scrollingGrouped",
-        type: "Bool",
-        default: false,
+        name: "gapsIn",
+        type: "UInt",
+        default: 5,
     },
     {
         name: "gestureScroll",
         type: "Bool",
-        default: false,
+        default: true,
     },
     {
         name: "gestureScrollInvert",
@@ -180,17 +122,32 @@ const configDef = [
         default: 1920,
     },
     {
+        name: "undecorate",
+        type: "Bool",
+        default: true,
+    },
+    {
+        name: "offScreenOpacity",
+        type: "UInt",
+        default: 100,
+    },
+    {
+        name: "untileOnDrag",
+        type: "Bool",
+        default: false,
+    },
+    {
         name: "tiledKeepBelow",
         type: "Bool",
         default: true,
     },
     {
-        name: "floatingKeepAbove",
+        name: "skipSwitcher",
         type: "Bool",
         default: false,
     },
     {
-        name: "noLayering",
+        name: "reMaximize",
         type: "Bool",
         default: false,
     },

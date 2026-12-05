@@ -1,23 +1,28 @@
 class Column {
     public grid: Grid;
-    public gridX: number;
-    private width: number; // TODO: increase column width to contain transients
-    private readonly windows: LinkedList<Window>;
-    private stacked: boolean;
-    private focusTaker: Window|null;
-    private static readonly minWidth = 40;
 
-    constructor(grid: Grid, leftColumn: Column|null) {
-        this.gridX = 0;
-        this.width = 0;
+    // fraction of the usable width (scrolling:column_width, Omarchy default
+    // 0.49), clamped to Hyprland's [0.05, 1.0] bounds on every write
+    public widthFraction: number;
+    private readonly windows: LinkedList<Window>;
+    // fraction of the usable height each window gets; Hyprland SColumnData
+    // targetSizes semantics
+    private readonly targetSizes: number[];
+    private focusTaker: Window | null;
+    private static readonly minColumnWidth = 0.05;
+    private static readonly maxColumnWidth = 1.0;
+    private static readonly minRowHeight = 0.1;
+
+    constructor(grid: Grid, leftColumn: Column | null, widthFraction?: number) {
+        this.widthFraction = clamp(widthFraction ?? grid.config.columnWidth, Column.minColumnWidth, Column.maxColumnWidth);
         this.windows = new LinkedList();
-        this.stacked = grid.config.stackColumnsByDefault;
+        this.targetSizes = [];
         this.focusTaker = null;
         this.grid = grid;
         this.grid.onColumnAdded(this, leftColumn);
     }
 
-    public moveToGrid(targetGrid: Grid, leftColumn: Column|null) {
+    public moveToGrid(targetGrid: Grid, leftColumn: Column | null) {
         if (targetGrid === this.grid) {
             this.grid.moveColumn(this, leftColumn);
         } else {
@@ -31,21 +36,32 @@ class Column {
     }
 
     public isToTheLeftOf(other: Column) {
-        return this.gridX < other.gridX;
+        return this.grid.tape.index(this) < this.grid.tape.index(other);
     }
 
     public isToTheRightOf(other: Column) {
-        return this.gridX > other.gridX;
+        return this.grid.tape.index(this) > this.grid.tape.index(other);
     }
 
     public moveWindowUp(window: Window) {
         this.windows.moveBack(window);
+        this.swapTargetSizes(this.getWindowIndex(window), this.getWindowIndex(window) - 1);
         this.grid.desktop.onLayoutChanged();
     }
 
     public moveWindowDown(window: Window) {
         this.windows.moveForward(window);
+        this.swapTargetSizes(this.getWindowIndex(window), this.getWindowIndex(window) + 1);
         this.grid.desktop.onLayoutChanged();
+    }
+
+    private swapTargetSizes(i: number, j: number) {
+        if (i < 0 || j < 0 || i >= this.targetSizes.length || j >= this.targetSizes.length) {
+            return;
+        }
+        const tmp = this.targetSizes[i];
+        this.targetSizes[i] = this.targetSizes[j];
+        this.targetSizes[j] = tmp;
     }
 
     public getWindowCount() {
@@ -72,138 +88,188 @@ class Column {
         return this.windows.getNext(window);
     }
 
+    public *getWindows() {
+        yield* this.windows.iterator();
+    }
+
+    // pixel width on screen: the tape strip size (fullscreen_on_one_column
+    // makes a lone column span the usable width)
     public getWidth() {
-        return this.width;
+        return this.grid.tape.stripSize(this.grid.tape.index(this));
     }
 
-    public getMinWidth() {
-        let maxMinWidth = Column.minWidth;
-        for (const window of this.windows.iterator()) {
-            const minWidth = window.client.kwinClient.minSize.width.ceil();
-            if (minWidth > maxMinWidth) {
-                maxMinWidth = minWidth;
-            }
-        }
-        return Math.min(maxMinWidth, this.grid.desktop.tilingArea.width); // min width mustn't exceed tilingArea width
-    }
-
-    public getMaxWidth() {
-        let minMaxWidth = this.grid.desktop.tilingArea.width;
-        for (const window of this.windows.iterator()) {
-            const maxWidth = window.client.kwinClient.maxSize.width.floor();
-            if (maxWidth < minMaxWidth) {
-                minMaxWidth = maxWidth;
-            }
-        }
-        return Math.max(minMaxWidth, this.getMinWidth()); // max width mustn't be lower than min width
-    }
-
-    public setWidth(width: number, setPreferred: boolean) {
-        width = clamp(width, this.getMinWidth(), this.getMaxWidth());
-        if (width === this.width) {
+    public setWidthFraction(fraction: number, applyScroll: boolean) {
+        const clamped = clamp(fraction, Column.minColumnWidth, Column.maxColumnWidth);
+        if (clamped === this.widthFraction && applyScroll) {
             return;
         }
-
-        this.width = width;
-        if (setPreferred) {
-            for (const window of this.windows.iterator()) {
-                window.client.preferredWidth = width;
-            }
-        }
+        this.widthFraction = clamped;
         this.grid.onColumnWidthChanged(this);
-    }
-
-    public adjustWidth(widthDelta: number, setPreferred: boolean) {
-        this.setWidth(this.width + widthDelta, setPreferred);
-    }
-
-    public onWindowWidthChanged(windowWidth: number, setPreferred: boolean) {
-        this.setWidth(windowWidth + this.getStackedWidthOffset(), setPreferred);
-    }
-
-    private getStackedWidthOffset() {
-        if (!this.stacked) {
-            return 0;
+        if (applyScroll) {
+            const index = this.grid.tape.index(this);
+            this.grid.desktop.tape.centerOrFitStrip(index);
         }
-        return (this.windows.length() - 1) * this.grid.config.stackOffsetX;
+        this.grid.desktop.onLayoutChanged();
+    }
+
+    public adjustWidthFraction(delta: number, applyScroll: boolean) {
+        this.setWidthFraction(this.widthFraction + delta, applyScroll);
     }
 
     public updateWidth() {
-        let minErr = Infinity;
-        let closestPreferredWidth = this.width;
-        for (const window of this.windows.iterator()) {
-            const err = Math.abs(window.client.preferredWidth - this.width);
-            if (err < minErr) {
-                minErr = err;
-                closestPreferredWidth = window.client.preferredWidth;
-            }
-        }
-        this.setWidth(closestPreferredWidth, false);
+        // karusel widths are fractions of the tiling area; nothing to re-derive
     }
 
-    // returns x position of left edge in grid space
+    // x position of the left edge in tape coordinates
     public getLeft() {
-        return this.gridX;
+        return this.grid.tape.stripStart(this.grid.tape.index(this));
     }
 
-    // returns x position of right edge in grid space
+    // x position of the right edge in tape coordinates
     public getRight() {
-        return this.gridX + this.width;
+        const index = this.grid.tape.index(this);
+        return this.grid.tape.stripStart(index) + this.grid.tape.stripSize(index);
     }
 
-    public onUserResizeWidth(
-        startWidth: number,
-        currentDelta: number,
-        resizingLeftSide: boolean,
-        neighbor?: { column: Column, startWidth: number },
-    ) {
-        const oldColumnWidth = this.getWidth();
-        this.setWidth(startWidth + currentDelta, true);
-        const actualDelta = this.getWidth() - startWidth;
+    // Hyprland resizeTarget, horizontal part. Dragging the left (inner) edge
+    // keeps the right edge stationary on screen, dragging the right (outer)
+    // edge keeps the left edge fixed; both clamp to [0.05, 1.0].
+    public onUserResizeWidth(startFraction: number, deltaPx: number, resizingLeftSide: boolean) {
+        const usableWidth = Math.max(1, this.grid.desktop.tilingArea.width);
+        const oldFraction = this.widthFraction;
+        const requestedDelta = (resizingLeftSide ? -deltaPx : deltaPx) / usableWidth;
 
-        let leftEdgeDeltaStep = resizingLeftSide ? oldColumnWidth - this.getWidth() : 0;
-        if (neighbor !== undefined) {
-            const oldNeighborWidth = neighbor.column.getWidth();
-            neighbor.column.setWidth(neighbor.startWidth - actualDelta, true);
-            if (resizingLeftSide) {
-                leftEdgeDeltaStep -= neighbor.column.getWidth() - oldNeighborWidth;
+        let newFraction = clamp(startFraction + requestedDelta, Column.minColumnWidth, Column.maxColumnWidth);
+        let actualDelta = newFraction - oldFraction;
+
+        if (resizingLeftSide) {
+            const onScreenStart = this.getLeft() - this.grid.desktop.scrollX;
+            if (actualDelta * usableWidth > onScreenStart) {
+                actualDelta = clamp(onScreenStart / usableWidth, oldFraction - Column.maxColumnWidth, Column.maxColumnWidth - oldFraction);
+                newFraction = oldFraction + actualDelta;
+                actualDelta = newFraction - oldFraction;
+            }
+        } else {
+            const onScreenEnd = this.getRight() - this.grid.desktop.scrollX;
+            if (onScreenEnd + actualDelta * usableWidth > usableWidth) {
+                actualDelta = clamp((usableWidth - onScreenEnd) / usableWidth, oldFraction - Column.maxColumnWidth, Column.maxColumnWidth - oldFraction);
+                newFraction = oldFraction + actualDelta;
+                actualDelta = newFraction - oldFraction;
             }
         }
-        this.grid.desktop.adjustScroll(-leftEdgeDeltaStep, true);
+
+        if (actualDelta !== 0) {
+            this.widthFraction = oldFraction + actualDelta;
+            if (resizingLeftSide) {
+                // keep the right edge stationary
+                this.grid.desktop.adjustScroll(actualDelta * usableWidth, false);
+            }
+            this.grid.onColumnWidthChanged(this);
+        }
+
+        this.grid.desktop.onLayoutChanged();
     }
 
-    public adjustWindowHeight(window: Window, heightDelta: number, top: boolean) {
+    // Hyprland resizeTarget, vertical part: height moves between the window
+    // and its neighbor within the column, floor at MIN_ROW_HEIGHT
+    public adjustWindowHeight(window: Window, deltaPx: number, top: boolean) {
         const otherWindow = top ? this.windows.getPrev(window) : this.windows.getNext(window);
         if (otherWindow === null) {
             return;
         }
 
-        window.height += heightDelta;
-        otherWindow.height -= heightDelta;
+        const usableHeight = Math.max(1, this.grid.desktop.tilingArea.height);
+        const adjust = deltaPx / usableHeight;
+        const windowIndex = this.getWindowIndex(window);
+        const otherIndex = this.getWindowIndex(otherWindow);
+
+        const windowSize = this.targetSizes[windowIndex];
+        const otherSize = this.targetSizes[otherIndex];
+        const clampedAdjust = clamp(
+            adjust,
+            -windowSize + Column.minRowHeight,
+            otherSize - Column.minRowHeight,
+        );
+
+        if (clampedAdjust === 0) {
+            return;
+        }
+
+        this.targetSizes[windowIndex] = windowSize + clampedAdjust;
+        this.targetSizes[otherIndex] = otherSize - clampedAdjust;
+        this.grid.desktop.onLayoutChanged();
+    }
+
+    public getTargetSize(window: Window) {
+        return this.targetSizes[this.getWindowIndex(window)];
+    }
+
+    public getTargetSizeAtIndex(index: number) {
+        return this.targetSizes[index] ?? 1;
+    }
+
+    public getWindowIndex(window: Window) {
+        let index = 0;
+        for (const candidate of this.windows.iterator()) {
+            if (candidate === window) {
+                return index;
+            }
+            index++;
+        }
+        return 0;
+    }
+
+    // Hyprland SColumnData::add/remove: an added window gets 1/(n+1), every
+    // existing size scales by n/(n+1); removal renormalizes the rest to 1
+    public addWindow(window: Window, index: number) {
+        const n = this.windows.length();
+        const newSize = 1 / (n + 1);
+
+        for (let i = 0; i < n; i++) {
+            this.targetSizes[i] *= n / (n + 1);
+        }
+
+        this.windowsInsertAtIndex(window, index);
+        this.targetSizes.splice(index, 0, newSize);
 
         this.grid.desktop.onLayoutChanged();
     }
 
-    public resizeWindows() {
-        const nWindows = this.windows.length();
-        if (nWindows === 0) {
-            return;
-        }
-        if (nWindows === 1) {
-            this.stacked = this.grid.config.stackColumnsByDefault;
-        }
+    public removeWindow(window: Window) {
+        const index = this.getWindowIndex(window);
+        this.windows.remove(window);
+        this.targetSizes.splice(index, 1);
 
-        let remainingPixels = this.grid.desktop.tilingArea.height - (nWindows-1) * this.grid.config.gapsInnerVertical;
-        let remainingWindows = nWindows;
-        for (const window of this.windows.iterator()) {
-            const windowHeight = Math.round(remainingPixels / remainingWindows);
-            window.height = windowHeight;
-            remainingPixels -= windowHeight;
-            remainingWindows--;
+        if (this.targetSizes.length > 0) {
+            let total = 0;
+            for (const size of this.targetSizes) {
+                total += size;
+            }
+            if (total > 0) {
+                for (let i = 0; i < this.targetSizes.length; i++) {
+                    this.targetSizes[i] /= total;
+                }
+            }
         }
-        // TODO: respect min height
 
         this.grid.desktop.onLayoutChanged();
+    }
+
+    private windowsInsertAtIndex(window: Window, index: number) {
+        if (index <= 0) {
+            this.windows.insertStart(window);
+        } else {
+            const prev = this.windows.getItemAtIndex(index - 1);
+            if (prev === null) {
+                this.windows.insertEnd(window);
+            } else {
+                this.windows.insertAfter(window, prev);
+            }
+        }
+    }
+
+    public resizeWindows() {
+        // karusel: window heights are driven by targetSizes
     }
 
     public getFocusTaker() {
@@ -214,6 +280,7 @@ class Column {
     }
 
     public getWindowToFocus() {
+        // the column's last focused window, like Hyprland's lastFocusedTarget
         return this.getFocusTaker() ?? this.windows.getFirst()!;
     }
 
@@ -233,83 +300,45 @@ class Column {
             }
         }
 
-        if (this.stacked && this.windows.length() >= 2) {
-            this.arrangeStacked(x);
-            return;
-        }
+        // Hyprland's targetBoxWithGaps: windows are inset by gaps_in on the
+        // left and right, and vertically between neighbors (no top inset for
+        // the first window, no bottom inset for the last)
+        const tape = this.grid.tape;
+        const index = tape.index(this);
+        const strip = tape.stripBox(index);
+        const gap = this.grid.config.gapsInnerHorizontal;
+        const windowCount = this.windows.length();
+
         let y = this.grid.desktop.tilingArea.y;
+        let j = 0;
         for (const window of this.windows.iterator()) {
-            window.arrange(x, y, this.width, window.height);
-            y += window.height + this.grid.config.gapsInnerVertical;
+            const box = tape.targetBox(index, j);
+            const top = Math.round(y + (j > 0 ? gap : 0));
+            const height = Math.round(box.height - (j > 0 ? gap : 0) - (j < windowCount - 1 ? gap : 0));
+            const left = Math.round(this.grid.desktop.tilingArea.x + strip.x + gap);
+            const width = Math.round(strip.width - 2 * gap);
+            window.arrange(left, top, width, height);
+            y += Math.round(box.height);
+            j++;
         }
     }
 
-    public arrangeStacked(x: number) {
-        const nWindows = this.windows.length();
-        const windowWidth = this.width - this.getStackedWidthOffset();
-        const windowHeight = this.grid.desktop.tilingArea.height - (nWindows - 1) * this.grid.config.stackOffsetY;
-
-        let windowX = x;
-        let windowY = this.grid.desktop.tilingArea.y;
-        for (const window of this.windows.iterator()) {
-            window.arrange(windowX, windowY, windowWidth, windowHeight);
-            windowX += this.grid.config.stackOffsetX;
-            windowY += this.grid.config.stackOffsetY;
+    public onWindowAdded(window: Window, bottom: boolean, index?: number) {
+        if (index === undefined) {
+            index = bottom ? this.windows.length() : 0;
         }
-
-        this.arrangeZ();
-    }
-
-    public arrangeZ() {
-        for (const window of this.windows.iterator()) {
-            if (window === this.focusTaker) {
-                break;
-            }
-            window.raise();
-        }
-        for (const window of this.windows.iteratorReverse()) {
-            window.raise();
-            if (window === this.focusTaker) {
-                break;
-            }
-        }
-    }
-
-    public toggleStacked() {
-        if (this.windows.length() < 2) {
-            return;
-        }
-        this.stacked = !this.stacked;
-        this.grid.desktop.onLayoutChanged();
-    }
-
-    public onWindowAdded(window: Window, bottom: boolean) {
-        if (bottom) {
-            this.windows.insertEnd(window);
-        } else {
-            this.windows.insertStart(window);
-        }
-
-        if (this.width === 0) {
-            this.setWidth(window.client.preferredWidth, false);
-        } else {
-            this.setWidth(this.width, false); // re-apply width constraints of the new window
-        }
-
-        this.resizeWindows();
+        this.addWindow(window, index);
 
         if (window.isFocused()) {
             this.onWindowFocused(window);
         }
-
-        this.grid.desktop.onLayoutChanged();
     }
 
     public onWindowRemoved(window: Window, passFocus: FocusPassing.Type) {
         const lastWindow = this.windows.length() === 1;
         const windowToFocus = this.getAboveWindow(window) ?? this.getBelowWindow(window);
 
-        this.windows.remove(window);
+        this.removeWindow(window);
 
         if (window === this.focusTaker) {
             this.focusTaker = windowToFocus;
@@ -319,7 +348,6 @@ class Column {
             console.assert(this.isEmpty());
             this.destroy(passFocus);
         } else {
-            this.resizeWindows();
             if (windowToFocus !== null) {
                 switch (passFocus) {
                 case FocusPassing.Type.Immediate:
@@ -331,16 +359,11 @@ class Column {
                 }
             }
         }
-
-        this.grid.desktop.onLayoutChanged();
     }
 
     public onWindowFocused(window: Window) {
         this.grid.onColumnFocused(this, window);
         this.focusTaker = window;
-        if (this.stacked) {
-            this.arrangeZ();
-        }
     }
 
     public restoreToTiled(focusedWindow: Window) {

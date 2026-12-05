@@ -2,9 +2,9 @@ class Grid {
     public readonly desktop: Desktop;
     public readonly config: LayoutConfig;
     public readonly focusPasser: FocusPassing.Passer;
-    private readonly columns: LinkedList<Column>;
-    private lastFocusedColumn: Column|null;
-    private width: number;
+    public readonly tape: Tape;
+    private columns: LinkedList<Column>;
+    private lastFocusedColumn: Column | null;
     private userResize: boolean; // is any part of the grid being resized by the user
     private readonly userResizeFinishedDelayer: Delayer;
 
@@ -14,8 +14,29 @@ class Grid {
         this.focusPasser = focusPasser;
         this.columns = new LinkedList();
         this.lastFocusedColumn = null;
-        this.width = 0;
         this.userResize = false;
+        this.tape = new Tape(
+            {
+                usableWidth: () => Math.max(1, this.desktop.tilingArea.width),
+                usableHeight: () => Math.max(1, this.desktop.tilingArea.height),
+                fullscreenOnOneColumn: config.fullscreenOnOneColumn,
+                focusFitMethod: config.focusFitMethod,
+            },
+            (i) => this.getColumnAtIndex(i) ?? undefined,
+            () => this.getColumnCount(),
+            (i) => this.getColumnAtIndex(i)?.getWindowCount() ?? 0,
+            (i, j) => this.getColumnAtIndex(i)?.getTargetSizeAtIndex(j) ?? 1,
+            (column) => {
+                let index = 0;
+                for (const candidate of this.columns.iterator()) {
+                    if (candidate === column) {
+                        return index;
+                    }
+                    index++;
+                }
+                return -1;
+            },
+        );
         this.userResizeFinishedDelayer = new Delayer(50, () => {
             // this delay prevents windows' contents from freezing after resizing
             this.desktop.onLayoutChanged();
@@ -24,21 +45,39 @@ class Grid {
         });
     }
 
-    public moveColumn(column: Column, leftColumn: Column|null) {
+    // Hyprland swapcol: swap two columns, wrapping around when configured
+    public swapColumns(a: Column, b: Column) {
+        if (a === b) {
+            return;
+        }
+        const items: Column[] = [];
+        for (const column of this.columns.iterator()) {
+            items.push(column);
+        }
+        const indexA = items.indexOf(a);
+        const indexB = items.indexOf(b);
+        items[indexA] = b;
+        items[indexB] = a;
+        const rebuilt = new LinkedList<Column>();
+        for (const column of items) {
+            rebuilt.insertEnd(column);
+        }
+        this.columns = rebuilt;
+        this.desktop.onLayoutChanged();
+        this.desktop.centerOrFitVisibleColumn(a);
+    }
+
+    public moveColumn(column: Column, leftColumn: Column | null) {
         if (column === leftColumn) {
             return;
         }
-        const movedLeft = leftColumn === null ? true : column.isToTheRightOf(leftColumn);
-        const firstMovedColumn = movedLeft ? column : this.getRightColumn(column);
         this.columns.move(column, leftColumn);
-        this.columnsSetX(firstMovedColumn);
         this.desktop.onLayoutChanged();
         this.desktop.autoAdjustScroll();
     }
 
     public moveColumnLeft(column: Column) {
         this.columns.moveBack(column);
-        this.columnsSetX(column);
         this.desktop.onLayoutChanged();
         this.desktop.autoAdjustScroll();
     }
@@ -49,10 +88,6 @@ class Grid {
             return;
         }
         this.moveColumnLeft(rightColumn);
-    }
-
-    public getWidth() {
-        return this.width;
     }
 
     public isUserResizing() {
@@ -79,6 +114,10 @@ class Grid {
         return this.columns.getItemAtIndex(i);
     }
 
+    public getColumnCount() {
+        return this.columns.length();
+    }
+
     public getLastFocusedColumn() {
         if (this.lastFocusedColumn === null || this.lastFocusedColumn.grid !== this) {
             return null;
@@ -92,18 +131,6 @@ class Grid {
             return null;
         }
         return lastFocusedColumn.getFocusTaker();
-    }
-
-    private columnsSetX(firstMovedColumn: Column|null) {
-        const lastUnmovedColumn = firstMovedColumn === null ? this.columns.getLast() : this.columns.getPrev(firstMovedColumn);
-        let x = lastUnmovedColumn === null ? 0 : lastUnmovedColumn.getRight() + this.config.gapsInnerHorizontal;
-        if (firstMovedColumn !== null) {
-            for (const column of this.columns.iteratorFrom(firstMovedColumn)) {
-                column.gridX = x;
-                x += column.getWidth() + this.config.gapsInnerHorizontal;
-            }
-        }
-        this.width = x - this.config.gapsInnerHorizontal;
     }
 
     public getLeftmostVisibleColumn(visibleRange: Range) {
@@ -137,8 +164,9 @@ class Grid {
 
     public arrange(x: number, visibleRange: Range) {
         for (const column of this.columns.iterator()) {
+            // column placement is driven by the tape; x only carries the
+            // tiling-area origin
             column.arrange(x, visibleRange, this.userResize);
-            x += column.getWidth() + this.config.gapsInnerHorizontal;
         }
 
         const focusedWindow = this.getLastFocusedWindow();
@@ -147,18 +175,25 @@ class Grid {
         }
     }
 
-    public onColumnAdded(column: Column, leftColumn: Column|null) {
+    public onColumnAdded(column: Column, leftColumn: Column | null) {
         if (leftColumn === null) {
             this.columns.insertStart(column);
         } else {
             this.columns.insertAfter(column, leftColumn);
         }
-        this.columnsSetX(column);
         this.desktop.onLayoutChanged();
-        this.desktop.autoAdjustScroll();
+        // no auto scroll here: Hyprland's newTarget fits the new column
+        // explicitly after the window lands in it
     }
 
+    // Hyprland removeTarget: when the closing column is the last one and has
+    // at most one window, pull the tape back by the column's width; after the
+    // removal clamp the offset so the tape cannot dangle past the last column
     public onColumnRemoved(column: Column, passFocus: FocusPassing.Type) {
+        const wasLastColumn = this.getRightColumn(column) === null;
+        const hadSingleWindow = column.getWindowCount() <= 1;
+        const removedWidthFraction = column.widthFraction;
+
         const isLastColumn = this.columns.length() === 1;
         const rightColumn = this.getRightColumn(column);
         const columnToFocus = isLastColumn ? null : this.getLeftColumn(column) ?? rightColumn;
@@ -166,8 +201,15 @@ class Grid {
             this.lastFocusedColumn = columnToFocus;
         }
 
+        // count the windows while the column still exists
         this.columns.remove(column);
-        this.columnsSetX(rightColumn);
+
+        if (wasLastColumn && hadSingleWindow) {
+            this.desktop.adjustScroll(-this.desktop.tilingArea.width * removedWidthFraction, true);
+        }
+
+        const maxOffset = Math.max(this.gridMaxExtent() - this.desktop.tilingArea.width, 1);
+        this.desktop.setScroll(Math.min(Math.max(this.desktop.scrollX, 0), maxOffset), true);
 
         this.desktop.onLayoutChanged();
         this.desktop.autoAdjustScroll();
@@ -183,9 +225,15 @@ class Grid {
         }
     }
 
+    private gridMaxExtent() {
+        let total = 0;
+        for (const column of this.columns.iterator()) {
+            total += column.getWidth();
+        }
+        return total;
+    }
+
     public onColumnWidthChanged(column: Column) {
-        const rightColumn = this.columns.getNext(column);
-        this.columnsSetX(rightColumn);
         this.desktop.onLayoutChanged();
         if (!this.userResize) {
             this.desktop.autoAdjustScroll();
@@ -198,14 +246,15 @@ class Grid {
             lastFocusedColumn.restoreToTiled(window);
         }
         this.lastFocusedColumn = column;
-        this.desktop.scrollToColumn(column, false);
+        // tape movement per the focus input mode set on the desktop (hard from
+        // binds, click from clicks, soft with the min-visible gate otherwise)
+        this.desktop.scrollToColumn(column, this.desktop.focusInputMode);
     }
 
     public onScreenSizeChanged() {
-        for (const column of this.columns.iterator()) {
-            column.updateWidth();
-            column.resizeWindows();
-        }
+        // widths are fractions of the tiling area, so pixel geometry updates
+        // automatically on the next arrange
+        this.desktop.onLayoutChanged();
     }
 
     public onUserResizeStarted() {
@@ -227,6 +276,35 @@ class Grid {
         for (const column of this.columns.iterator()) {
             column.moveToGrid(targetGrid, targetGrid.getLastColumn());
         }
+    }
+
+    // Hyprland findBestNeighbor: pick the window of the target column whose
+    // box overlaps the current window's vertical span; prefer the column's
+    // last focused window, else the topmost overlap, else the first window
+    public findBestNeighbor(window: Window, targetColumn: Column) {
+        const currentGeometry = window.client.kwinClient.frameGeometry;
+        const currentTop = currentGeometry.y;
+        const currentBottom = currentGeometry.y + currentGeometry.height;
+
+        const overlapping: Window[] = [];
+        for (const candidate of targetColumn.getWindows()) {
+            const geometry = candidate.client.kwinClient.frameGeometry;
+            const candidateTop = geometry.y;
+            const candidateBottom = geometry.y + geometry.height;
+            if (candidateTop < currentBottom && candidateBottom > currentTop) {
+                overlapping.push(candidate);
+            }
+        }
+
+        if (overlapping.length > 0) {
+            const lastFocused = targetColumn.getFocusTaker();
+            if (lastFocused !== null && overlapping.includes(lastFocused)) {
+                return lastFocused;
+            }
+            return overlapping[0];
+        }
+
+        return targetColumn.getFirstWindow();
     }
 
     public destroy() {

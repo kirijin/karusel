@@ -1,30 +1,25 @@
 interface Config {
-    gapsOuterTop: number;
-    gapsOuterBottom: number;
-    gapsOuterLeft: number;
-    gapsOuterRight: number;
-    gapsInnerHorizontal: number;
-    gapsInnerVertical: number;
-    stackOffsetX: number;
-    stackOffsetY: number;
-    manualScrollStep: number;
-    presetWidths: string;
-    verticalResizeStep: number;
-    offScreenOpacity: number;
-    untileOnDrag: boolean;
-    cursorFollowsFocus: boolean;
-    stackColumnsByDefault: boolean;
-    resizeNeighborColumn: boolean;
-    reMaximize: boolean;
-    skipSwitcher: boolean;
-    scrollingLazy: boolean;
-    scrollingCentered: boolean;
-    scrollingGrouped: boolean;
+    // Hyprland scrolling options, Omarchy defaults
+    columnWidth: number;
+    focusFitMethod: number;
+    followFocus: number;
+    followMinVisible: number;
+    wrapFocus: boolean;
+    wrapSwapcol: boolean;
+    explicitColumnWidths: string;
+    fullscreenOnOneColumn: boolean;
+    gapsIn: number;
+
+    // KWin integration
     gestureScroll: boolean;
     gestureScrollInvert: boolean;
     gestureScrollStep: number;
+    undecorate: boolean;
+    offScreenOpacity: number;
+    untileOnDrag: boolean;
     tiledKeepBelow: boolean;
-    floatingKeepAbove: boolean;
+    skipSwitcher: boolean;
+    reMaximize: boolean;
     windowRules: string;
     tiledDesktops: string;
 }

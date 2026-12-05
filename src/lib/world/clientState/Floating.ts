@@ -1,15 +1,10 @@
 namespace ClientState {
     export class Floating implements State {
         private readonly client: ClientWrapper;
-        private readonly config: ClientManager.Config;
         private readonly signalManager: SignalManager;
 
-        constructor(world: World, client: ClientWrapper, config: ClientManager.Config, limitHeight: boolean) {
+        constructor(world: World, client: ClientWrapper, limitHeight: boolean) {
             this.client = client;
-            this.config = config;
-            if (config.floatingKeepAbove) {
-                client.kwinClient.keepAbove = true;
-            }
             if (limitHeight && client.kwinClient.tile === null) {
                 Floating.limitHeight(client);
             }

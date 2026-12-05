@@ -1,38 +1,45 @@
 class Desktop {
     public readonly grid: Grid;
-    private scrollX: number;
     private gestureScrollXInitial: number | null;
     private dirty: boolean;
     private dirtyScroll: boolean;
     private dirtyPins: boolean;
     public clientArea: QmlRect;
     public tilingArea: QmlRect;
+    // how the current focus change should drive the tape; mirrors Hyprland's
+    // eInputMode (INPUT_MODE_SOFT/CLICK/HARD)
+    public focusInputMode: Desktop.InputMode;
 
     constructor(
         public readonly kwinDesktop: KwinDesktop,
         private readonly pinManager: PinManager,
-        private readonly config: Desktop.Config,
+        private readonly desktopConfig: Desktop.Config,
         private readonly getScreen: () => Output,
-        layoutConfig: LayoutConfig,
+        private readonly layoutConfig: LayoutConfig,
         focusPasser: FocusPassing.Passer,
     ) {
-        this.scrollX = 0;
         this.gestureScrollXInitial = null;
         this.dirty = true;
         this.dirtyScroll = true;
         this.dirtyPins = true;
-        this.grid = new Grid(this, layoutConfig, focusPasser);
+        this.focusInputMode = "none";
         this.clientArea = Desktop.getClientArea(this.getScreen(), kwinDesktop);
-        this.tilingArea = Desktop.getTilingArea(this.clientArea, kwinDesktop, pinManager, config);
+        this.tilingArea = Desktop.getTilingArea(this.clientArea, kwinDesktop, pinManager, desktopConfig);
+        this.grid = new Grid(this, layoutConfig, focusPasser);
     }
 
-    private updateArea() {
+    // the tape is owned by the grid (it reads the column list directly)
+    public get tape() {
+        return this.grid.tape;
+    }
+
+    public updateArea() {
         const newClientArea = Desktop.getClientArea(this.getScreen(), this.kwinDesktop);
         if (rectEquals(newClientArea, this.clientArea) && !this.dirtyPins) {
             return;
         }
         this.clientArea = newClientArea;
-        this.tilingArea = Desktop.getTilingArea(newClientArea, this.kwinDesktop, this.pinManager, this.config);
+        this.tilingArea = Desktop.getTilingArea(newClientArea, this.kwinDesktop, this.pinManager, this.desktopConfig);
         this.dirty = true;
         this.dirtyScroll = true;
         this.dirtyPins = false;
@@ -58,33 +65,44 @@ class Desktop {
         );
     }
 
-    public scrollIntoView(range: Range) {
-        const left = range.getLeft();
-        const right = range.getRight();
-        const initialVisibleRange = this.getCurrentVisibleRange();
-
-        let targetScrollX: number;
-        if (left < initialVisibleRange.getLeft()) {
-            targetScrollX = left;
-        } else if (right > initialVisibleRange.getRight()) {
-            targetScrollX = right - this.tilingArea.width;
-        } else {
-            targetScrollX = initialVisibleRange.getLeft();
+    // Hyprland focusOnInput: how a focus change moves the tape
+    //  - soft:    require follow_min_visible of the column to be on screen
+    //  - click:   move unless the column is fully visible
+    //  - hard:    always move (binds, spawn)
+    //  - none:    move only if the column is not visible at all (housekeeping
+    //             after layout changes)
+    public scrollToColumn(column: Column, mode: Desktop.InputMode) {
+        const index = this.tape.index(column);
+        if (index < 0 || this.scrollInhibited) {
+            return;
         }
 
-        this.setScroll(targetScrollX, false);
+        if (mode === "soft") {
+            const minVisible = clamp(this.layoutConfig.followMinVisible, 0, 1);
+            if (minVisible > 0 && this.tape.visibleFraction(index) < minVisible) {
+                // too little of the column is visible, leave the tape alone
+                return;
+            }
+        }
+
+        if (this.tape.isStripVisible(index, true) && mode !== "hard" && mode !== "none") {
+            return;
+        }
+        if (mode === "none" && this.tape.isStripVisible(index, false)) {
+            return;
+        }
+
+        this.tape.centerOrFitStrip(index);
+        this.onLayoutChanged();
     }
 
-    public scrollCenterRange(range: Range) {
-        const scrollAmount = Range.minus(range, this.getCurrentVisibleRange());
-        this.adjustScroll(scrollAmount, true);
-    }
-
-    public scrollCenterVisible(focusedColumn: Column) {
-        const columnRange = new Desktop.ColumnRange(focusedColumn);
-        const visibleRange = this.getCurrentVisibleRange();
-        columnRange.addNeighbors(visibleRange, this.grid.config.gapsInnerHorizontal);
-        this.scrollCenterRange(columnRange);
+    public centerOrFitVisibleColumn(column: Column) {
+        const index = this.tape.index(column);
+        if (index < 0 || this.scrollInhibited) {
+            return;
+        }
+        this.tape.centerOrFitStrip(index);
+        this.onLayoutChanged();
     }
 
     public autoAdjustScroll() {
@@ -93,13 +111,7 @@ class Desktop {
             return;
         }
 
-        this.scrollToColumn(focusedColumn, false);
-    }
-
-    public scrollToColumn(column: Column, force: boolean) {
-        if (force || this.dirtyScroll || !Range.contains(this.getCurrentVisibleRange(), column)) {
-            this.config.scroller.scrollToColumn(this, column);
-        }
+        this.scrollToColumn(focusedColumn, "none");
     }
 
     private getVisibleRange(scrollX: number) {
@@ -107,16 +119,28 @@ class Desktop {
     }
 
     public getCurrentVisibleRange() {
+        // camera policy first: content that fits is centered (Hyprland's
+        // calculateCameraOffset), an overflowing negative offset resets to 0
+        this.tape.cameraOffset();
         return this.getVisibleRange(this.scrollX);
     }
 
+    public get scrollX() {
+        return this.grid.tape.offset;
+    }
+
     private clampScrollX(x: number) {
-        return this.config.clamper.clampScrollX(this, x);
+        // Hyprland clamps the offset to [0, ∞); upper bounds fall out of the
+        // fit/center clamps
+        return Math.max(x, 0);
     }
 
     public setScroll(x: number, force: boolean) {
+        if (this.scrollInhibited) {
+            return;
+        }
         const oldScrollX = this.scrollX;
-        this.scrollX = force ? x : this.clampScrollX(x);
+        this.tape.setOffset(force ? x : this.clampScrollX(x));
         if (this.scrollX !== oldScrollX) {
             this.onLayoutChanged();
         }
@@ -127,38 +151,76 @@ class Desktop {
         this.setScroll(this.scrollX + dx, force);
     }
 
+    // touchpad gesture: the tape moves with the finger (Hyprland's moveTape).
+    // The tape may scroll away from the focused window; focus does not follow.
     public gestureScroll(amount: number) {
-        if (!this.config.gestureScroll) {
+        if (!this.desktopConfig.gestureScroll || this.scrollInhibited) {
             return;
         }
         if (this.gestureScrollXInitial === null) {
             this.gestureScrollXInitial = this.scrollX;
         }
-
-        if (this.config.gestureScrollInvert) {
+        if (this.desktopConfig.gestureScrollInvert) {
             amount = -amount;
         }
-        this.setScroll(this.gestureScrollXInitial + this.config.gestureScrollStep * amount, false);
+        this.gestureScrollPx(this.desktopConfig.gestureScrollStep * amount, false);
     }
 
-    public gestureScrollFinish(focusedWindow: Window|null) {
-        const scrolledRight = this.scrollX > this.gestureScrollXInitial!;
-        this.gestureScrollXInitial = null;
-
-        const visibleRange = this.getCurrentVisibleRange();
-        if (focusedWindow !== null && !Range.contains(visibleRange, focusedWindow.column)) {
-            // the focused window is no longer visible, find a new window to focus
-            const focusTargetColumn = scrolledRight ?
-                this.grid.getLeftmostVisibleColumn(visibleRange) :
-                this.grid.getRightmostVisibleColumn(visibleRange);
-            if (focusTargetColumn !== null) {
-                focusTargetColumn.getWindowToFocus().focus();
-            }
+    public gestureScrollPx(deltaPx: number, invert: boolean) {
+        if (this.scrollInhibited) {
+            return;
         }
+        if (invert) {
+            deltaPx = -deltaPx;
+        }
+        this.grid.tape.adjustOffset(-deltaPx);
+        this.onLayoutChanged();
+    }
+
+    private clampTapeOffset() {
+        const maxExtent = this.tape.maxExtent();
+        const clampTo = Math.max(maxExtent - this.tilingArea.width, 1);
+        if (this.tape.offset > clampTo) {
+            this.tape.setOffset(clampTo);
+            this.onLayoutChanged();
+        }
+    }
+
+    // gesture finished: clamp the tape so it cannot dangle past the last
+    // column (Hyprland removeTarget's offset clamp)
+    public gestureScrollFinish() {
+        this.clampTapeOffset();
+        this.gestureScrollXInitial = null;
+    }
+
+    // snapToGrid: nearest column offset by the fit method, ties broken by the
+    // column center's distance to the viewport center. Returns the column, or
+    // null when there are no columns.
+    public snapToGrid() {
+        const index = this.tape.snapToProjectedOffset(this.tape.normalizedOffset());
+        this.onLayoutChanged();
+        if (index < 0) {
+            return null;
+        }
+        return this.grid.getColumnAtIndex(index);
+    }
+
+    // layoutmsg "inhibit_scroll": freeze the tape of the current workspace
+    private scrollInhibited = false;
+
+    public get isScrollInhibited() {
+        return this.scrollInhibited;
+    }
+
+    public inhibitScroll() {
+        this.scrollInhibited = true;
+    }
+
+    public uninhibitScroll() {
+        this.scrollInhibited = false;
     }
 
     public arrange() {
-        // TODO (optimization): only arrange visible windows
         this.updateArea();
         if (!this.dirty) {
             return;
@@ -196,87 +258,7 @@ namespace Desktop {
         gestureScroll: boolean;
         gestureScrollInvert: boolean;
         gestureScrollStep: number;
-        scroller: Desktop.Scroller;
-        clamper: Desktop.Clamper;
     }
 
-    export class ColumnRange {
-        private left: Column;
-        private right: Column;
-        private width: number;
-
-        constructor(initialColumn: Column) {
-            this.left = initialColumn;
-            this.right = initialColumn;
-            this.width = initialColumn.getWidth();
-        }
-
-        public addNeighbors(visibleRange: Range, gap: number) {
-            const grid = this.left.grid;
-
-            const columnRange = this;
-            function canFit(column: Column) {
-                return columnRange.width + gap + column.getWidth() <= visibleRange.getWidth();
-            }
-            function isUsable(column: Column|null) {
-                return column !== null && canFit(column);
-            }
-
-            let leftColumn = grid.getLeftColumn(this.left);
-            let rightColumn = grid.getRightColumn(this.right);
-            function checkColumns() {
-                if (!isUsable(leftColumn)) {
-                    leftColumn = null;
-                }
-                if (!isUsable(rightColumn)) {
-                    rightColumn = null;
-                }
-            }
-            checkColumns();
-
-            const visibleCenter = visibleRange.getLeft() + visibleRange.getWidth() / 2;
-            while (leftColumn !== null || rightColumn !== null) {
-                const leftToCenter = leftColumn === null ? Infinity : Math.abs(leftColumn.getLeft() - visibleCenter);
-                const rightToCenter = rightColumn === null ? Infinity : Math.abs(rightColumn.getRight() - visibleCenter);
-                if (leftToCenter < rightToCenter) {
-                    this.addLeft(leftColumn!, gap);
-                    leftColumn = grid.getLeftColumn(leftColumn!);
-                } else {
-                    this.addRight(rightColumn!, gap);
-                    rightColumn = grid.getRightColumn(rightColumn!);
-                }
-                checkColumns();
-            }
-        }
-
-        public addLeft(column: Column, gap: number) {
-            this.left = column;
-            this.width += column.getWidth() + gap;
-        }
-
-        public addRight(column: Column, gap: number) {
-            this.right = column;
-            this.width += column.getWidth() + gap;
-        }
-
-        public getLeft() {
-            return this.left.getLeft();
-        }
-
-        public getRight() {
-            return this.right.getRight();
-        }
-
-        public getWidth() {
-            return this.width;
-        }
-    }
-
-    export interface Scroller {
-        scrollToColumn(desktop: Desktop, column: Column): void;
-    }
-
-    export interface Clamper {
-        clampScrollX(desktop: Desktop, x: number): number;
-    }
+    export type InputMode = "hard" | "click" | "soft" | "none";
 }
