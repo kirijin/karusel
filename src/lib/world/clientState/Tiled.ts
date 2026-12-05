@@ -18,7 +18,9 @@ namespace ClientState {
             this.window = window;
             this.signalManager = Tiled.initSignalManager(world, window, grid.config);
 
-            grid.desktop.scrollToColumn(column, "hard");
+            if (!world.isTransitioning) {
+                grid.desktop.scrollToColumn(column, "hard");
+            }
         }
 
         public destroy(passFocus: FocusPassing.Type) {

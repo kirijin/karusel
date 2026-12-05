@@ -50,6 +50,48 @@ Two bases went in:
 - `fit active/expand/all/visible/toend/tobeg`, `center`, `fit_into_view`,
   `snap`, `inhibit_scroll` are all implemented as actions.
 
+## Workspace layout modes (Omarchy's cycle)
+
+Every workspace cycles **dwindle -> floating -> scrolling -> dwindle**
+with `Meta+L` (backwards `Meta+Alt+L`), exactly Omarchy's
+`omarchy-hyprland-workspace-layout-toggle` contract. The mode is a
+property of the workspace; windows move between layouts on switch and
+back, and the mode remembers which windows it floated (only those are
+re-tiled when the mode ends). Modes are per-session: a KWin script
+cannot write state, so every workspace starts in scrolling on login.
+
+### Dwindle
+
+A faithful port of Hyprland's `DwindleAlgorithm` with Omarchy's dwindle
+defaults (`preserve_split`, `force_split = 2`: the new window always
+lands second in the split).
+
+- New windows split the pane of the focused (or hovered) window; a wide
+  pane splits side-by-side, a tall one top/bottom (`split_width_multiplier` 1)
+- `default_split_ratio` 1.2: the pre-existing window keeps the bigger
+  share; `Meta+Ctrl++`/`-` move the split boundary, clamped to
+  [0.1, 1.9]; pushing a window's edge does the same
+- `Meta+J` flips the focused split (`togglesplit`); `swapsplit` is
+  available unbound
+- closing a window collapses its pane onto the sibling
+- focus arrows navigate geometrically; `Meta+Shift+arrows` swap the
+  window with its neighbor
+- gaps: Omarchy's `gaps_out` 10 at the workspace edges, `gaps_in` 5
+  between windows
+
+### Floating
+
+A port of Omarchy's `workspace-modes.lua`:
+
+- leaving a mode floats each window where it was: fully visible,
+  non-filling windows keep their spot (drawn in 10px, lowered by the
+  30px titlebar); anything else gets `min(1100, 64%) x min(760, 68%)`
+  centered and cascaded 36px per window (4 slots, down-right only, like
+  Omarchy)
+- new windows on a floating workspace float at once, centered-cascaded
+- only the mode-floated windows are re-tiled when the mode ends; windows
+  floated by the user or by rules stay floating
+
 ## Undecoration
 
 By default karusel sets `noBorder = true` on **every tiled window** —
@@ -85,7 +127,9 @@ apps behave on Hyprland too (they'd render their own headerbars there).
 | Meta+Shift+A / D | Move window to previous/next column (lands under pointer) |
 | Meta+Shift+W / S | Move window up/down in column |
 | Meta+Ctrl+Shift+A / D | Swap column left/right (wraps) |
-| Meta+Ctrl++ / - | Increase/decrease column width (5% steps) |
+| Meta+L / Meta+Alt+L | Cycle the workspace layout (dwindle -> floating -> scrolling / back) |
+| Meta+J | Toggle the split orientation (dwindle, togglesplit) |
+| Meta+Ctrl++ / - | Column width; in dwindle the focused split ratio |
 | Meta+R / Shift+R | Cycle configured column widths (colresize +conf / -conf) |
 | Meta+Ctrl+Return | Fit focused column to full width (fit active) |
 | Meta+Ctrl+X | Fit all columns on screen (fit all) |
@@ -118,7 +162,10 @@ Requires QtQuick 6.0, org.kde.kwin 3.0, org.kde.notification 1.0.
 
 ## Status
 
-Behavior port complete: spawn, focus+tape, gestures, colresize,
+Behavior port complete across all three Omarchy workspace modes:
+scrolling (tape: spawn, focus+tape, gestures, colresize,
 expel/consume/promote, swapcol, all fit variants, snap, inhibit,
-undecoration. Tiling (dwindle) and floating modes are planned — see
-PLAN.md.
+undecoration), dwindle (tree, togglesplit, split ratio, swap, gaps)
+and floating (in-place/cascade placement, open-rule floats), cycling
+per workspace with Meta+L. Live Plasma validation still pending — see
+the limitations below.

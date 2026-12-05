@@ -11,6 +11,11 @@ class Actions {
         window.focus();
     }
 
+    private focusClient(client: ClientWrapper) {
+        this.world.setPendingFocusMode("hard");
+        client.focus();
+    }
+
     // Hyprland SColumnData::idxForHeight: insertion index under the pointer -
     // the number of windows whose top edge is above the given y
     private static idxForHeight(column: Column, y: number) {
@@ -32,49 +37,207 @@ class Actions {
         return grid.getRightColumn(column) ?? (this.config.wrapFocus ? grid.getFirstColumn() : null);
     }
 
-    // layoutmsg "focus l/r": move to the neighboring column, pick the best
-    // window (findBestNeighbor), center/fit the tape, focus it
-    public readonly focusLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const targetColumn = this.wrapLeft(column, grid);
-        if (targetColumn === null) {
+    // ----- mode dispatch ---------------------------------------------
+
+    // focus l/r/u/d works in every mode: on a scrolling workspace it follows
+    // the tape contract (wrap + findBestNeighbor), elsewhere (dwindle and
+    // floating) it moves to the geometric neighbor in that direction, like
+    // Hyprland's focus dispatcher
+    public readonly focusLeft = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => this.focusInDirection(cm, desktop, client, "left");
+    public readonly focusRight = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => this.focusInDirection(cm, desktop, client, "right");
+    public readonly focusUp = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (this.tapeFocusVertically(cm, desktop, client, true)) {
             return;
         }
-        const target = grid.findBestNeighbor(window, targetColumn);
-        grid.desktop.tape.centerOrFitStrip(grid.tape.index(targetColumn));
-        grid.desktop.onLayoutChanged();
-        this.focusWindow(target);
+        const neighbor = this.geometricNeighbor(cm, desktop, client, "up");
+        if (neighbor !== null) {
+            this.focusClient(neighbor);
+        }
     };
-
-    public readonly focusRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const targetColumn = this.wrapRight(column, grid);
-        if (targetColumn === null) {
+    public readonly focusDown = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (this.tapeFocusVertically(cm, desktop, client, false)) {
             return;
         }
-        const target = grid.findBestNeighbor(window, targetColumn);
-        grid.desktop.tape.centerOrFitStrip(grid.tape.index(targetColumn));
-        grid.desktop.onLayoutChanged();
-        this.focusWindow(target);
-    };
-
-    // layoutmsg "focus u/d" semantics: move within the column, wrapping around
-    // (Hyprland's no_focus_fallback = false)
-    public readonly focusUp = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const aboveWindow = column.getAboveWindow(window);
-        if (aboveWindow !== null) {
-            this.focusWindow(aboveWindow);
-        } else {
-            this.focusWindow(column.getLastWindow());
+        const neighbor = this.geometricNeighbor(cm, desktop, client, "down");
+        if (neighbor !== null) {
+            this.focusClient(neighbor);
         }
     };
 
-    public readonly focusDown = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const belowWindow = column.getBelowWindow(window);
-        if (belowWindow !== null) {
-            this.focusWindow(belowWindow);
+    private focusInDirection(cm: ClientManager, desktop: Desktop, client: ClientWrapper, direction: "left" | "right") {
+        if (desktop.mode === "scrolling") {
+            const window = cm.findTiledWindow(client.kwinClient);
+            if (window !== null) {
+                const grid = window.column.grid;
+                const targetColumn = direction === "left" ? this.wrapLeft(window.column, grid) : this.wrapRight(window.column, grid);
+                if (targetColumn !== null) {
+                    const target = grid.findBestNeighbor(window, targetColumn);
+                    grid.desktop.tape.centerOrFitStrip(grid.tape.index(targetColumn));
+                    grid.desktop.onLayoutChanged();
+                    this.focusWindow(target);
+                }
+                return;
+            }
+        }
+        const neighbor = this.geometricNeighbor(cm, desktop, client, direction);
+        if (neighbor !== null) {
+            this.focusClient(neighbor);
+        }
+    }
+
+    // scrolling: within-column focus with wrap; returns true when handled
+    private tapeFocusVertically(cm: ClientManager, desktop: Desktop, client: ClientWrapper, up: boolean) {
+        if (desktop.mode !== "scrolling") {
+            return false;
+        }
+        const window = cm.findTiledWindow(client.kwinClient);
+        if (window === null) {
+            return false;
+        }
+        const column = window.column;
+        const neighbor = up ? column.getAboveWindow(window) : column.getBelowWindow(window);
+        if (neighbor !== null) {
+            this.focusWindow(neighbor);
         } else {
-            this.focusWindow(column.getFirstWindow());
+            this.focusWindow(up ? column.getLastWindow() : column.getFirstWindow());
+        }
+        return true;
+    }
+
+    // geometric neighbor among every layout window (dwindle leaves, the tape's
+    // columns, floating windows): prefer perpendicular overlap, else minimal
+    // center distance (Hyprland's focus/swap in direction)
+    private geometricNeighbor(cm: ClientManager, desktop: Desktop, client: ClientWrapper, direction: "left" | "right" | "up" | "down") {
+        const target = roundQtRect(client.kwinClient.frameGeometry);
+        const targetCenterX = target.x + target.width / 2;
+        const targetCenterY = target.y + target.height / 2;
+        const horizontal = direction === "left" || direction === "right";
+
+        let best: ClientWrapper | null = null;
+        let bestScore = Infinity;
+        for (const other of cm.getLayoutClients(desktop)) {
+            if (other === client || other.kwinClient.minimized) {
+                continue;
+            }
+            const rect = roundQtRect(other.kwinClient.frameGeometry);
+            const centerX = rect.x + rect.width / 2;
+            const centerY = rect.y + rect.height / 2;
+            const dx = centerX - targetCenterX;
+            const dy = centerY - targetCenterY;
+            if (horizontal) {
+                if ((direction === "right" && dx <= 0) || (direction === "left" && dx >= 0)) {
+                    continue;
+                }
+                const overlap = Math.max(0, Math.min(target.y + target.height, rect.y + rect.height) - Math.max(target.y, rect.y));
+                const score = Math.abs(dx) - (overlap / Math.max(1, target.height)) * 1000;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = other;
+                }
+            } else {
+                if ((direction === "down" && dy <= 0) || (direction === "up" && dy >= 0)) {
+                    continue;
+                }
+                const overlap = Math.max(0, Math.min(target.x + target.width, rect.x + rect.width) - Math.max(target.x, rect.x));
+                const score = Math.abs(dy) - (overlap / Math.max(1, target.width)) * 1000;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = other;
+                }
+            }
+        }
+        return best;
+    }
+
+    // move (swap) in a direction: scrolling moves the window between columns,
+    // dwindle swaps it with the tree neighbor, floating does nothing
+    public readonly windowMoveLeft = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "scrolling") {
+            this.tapeMoveWindow(cm, desktop, client, true);
+            return;
+        }
+        if (desktop.mode === "dwindle") {
+            this.dwindleSwap(desktop, client, "left");
         }
     };
+
+    public readonly windowMoveRight = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "scrolling") {
+            this.tapeMoveWindow(cm, desktop, client, false);
+            return;
+        }
+        if (desktop.mode === "dwindle") {
+            this.dwindleSwap(desktop, client, "right");
+        }
+    };
+
+    public readonly windowMoveUp = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "scrolling") {
+            this.tapeMoveVertically(cm, desktop, client, true);
+        } else if (desktop.mode === "dwindle") {
+            this.dwindleSwap(desktop, client, "up");
+        }
+    };
+
+    public readonly windowMoveDown = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "scrolling") {
+            this.tapeMoveVertically(cm, desktop, client, false);
+        } else if (desktop.mode === "dwindle") {
+            this.dwindleSwap(desktop, client, "down");
+        }
+    };
+
+    // Hyprland moveTargetTo l/r: move the window to the neighboring column,
+    // placed under the pointer; the edge alone is not moved (no dangling
+    // single-window column), and a non-existing neighbor spawns a fresh column
+    private tapeMoveWindow(cm: ClientManager, desktop: Desktop, client: ClientWrapper, left: boolean) {
+        const window = cm.findTiledWindow(client.kwinClient);
+        if (window === null) {
+            return;
+        }
+        const column = window.column;
+        const grid = column.grid;
+        const targetColumn = left ? grid.getLeftColumn(column) : grid.getRightColumn(column);
+        const atEdge = left ? grid.getFirstColumn() === column : grid.getLastColumn() === column;
+
+        if (targetColumn === null && atEdge && column.getWindowCount() === 1) {
+            return;
+        }
+
+        if (targetColumn === null) {
+            const newColumn = new Column(grid, left ? null : grid.getLastColumn(), grid.config.columnWidth);
+            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+            grid.desktop.centerOrFitVisibleColumn(newColumn);
+            return;
+        }
+
+        const insertIndex = Actions.idxForHeight(targetColumn, Workspace.cursorPos.y);
+        window.moveToColumnAtIndex(targetColumn, insertIndex, FocusPassing.Type.None);
+        grid.desktop.centerOrFitVisibleColumn(targetColumn);
+    }
+
+    private tapeMoveVertically(cm: ClientManager, desktop: Desktop, client: ClientWrapper, up: boolean) {
+        const window = cm.findTiledWindow(client.kwinClient);
+        if (window === null) {
+            return;
+        }
+        if (up) {
+            window.column.moveWindowUp(window);
+        } else {
+            window.column.moveWindowDown(window);
+        }
+    }
+
+    private dwindleSwap(desktop: Desktop, client: ClientWrapper, direction: "left" | "right" | "up" | "down") {
+        const other = desktop.dwindleTree.neighbor(client, direction);
+        if (other === null || other === client) {
+            return;
+        }
+        desktop.dwindleTree.swapTargets(client, other);
+        desktop.onLayoutChanged();
+    }
+
+    // ----- cross-mode actions -----------------------------------------
 
     public readonly windowToggleFloating = (cm: ClientManager, dm: DesktopManager) => {
         if (Workspace.activeWindow === null) {
@@ -83,55 +246,64 @@ class Actions {
         cm.toggleFloatingClient(Workspace.activeWindow);
     };
 
-    // Hyprland moveTargetTo l/r: move the window to the neighboring column,
-    // placed under the pointer; the edge alone is not moved (no dangling
-    // single-window column), and a non-existing neighbor spawns a fresh column
-    public readonly windowMoveLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const leftColumn = grid.getLeftColumn(column);
-        if (leftColumn === null && grid.getFirstColumn() === column && column.getWindowCount() === 1) {
+    // column width is mode-aware: the tape's column fraction in scrolling, the
+    // focused pane's split ratio in dwindle
+    public readonly columnWidthIncrease = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "dwindle") {
+            if (desktop.dwindleTree.adjustSplitRatio(client, this.config.columnWidthStep)) {
+                desktop.onLayoutChanged();
+            }
             return;
         }
+        const window = cm.findTiledWindow(client.kwinClient);
+        if (window !== null) {
+            window.column.adjustWidthFraction(this.config.columnWidthStep, true);
+        }
+    };
 
-        if (leftColumn === null) {
-            // fresh column at the start of the tape
-            const newColumn = new Column(grid, null, grid.config.columnWidth);
-            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-            grid.desktop.centerOrFitVisibleColumn(newColumn);
+    public readonly columnWidthDecrease = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "dwindle") {
+            if (desktop.dwindleTree.adjustSplitRatio(client, -this.config.columnWidthStep)) {
+                desktop.onLayoutChanged();
+            }
             return;
         }
-
-        const insertIndex = Actions.idxForHeight(leftColumn, Workspace.cursorPos.y);
-        window.moveToColumnAtIndex(leftColumn, insertIndex, FocusPassing.Type.None);
-        grid.desktop.centerOrFitVisibleColumn(leftColumn);
-    };
-
-    public readonly windowMoveRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const rightColumn = grid.getRightColumn(column);
-        if (rightColumn === null && grid.getLastColumn() === column && column.getWindowCount() === 1) {
-            return;
+        const window = cm.findTiledWindow(client.kwinClient);
+        if (window !== null) {
+            window.column.adjustWidthFraction(-this.config.columnWidthStep, true);
         }
+    };
 
-        if (rightColumn === null) {
-            // fresh column at the end of the tape
-            const newColumn = new Column(grid, grid.getLastColumn(), grid.config.columnWidth);
-            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-            grid.desktop.centerOrFitVisibleColumn(newColumn);
-            return;
+    // layoutmsg "togglesplit": flip the split orientation of the focused pane
+    public readonly toggleSplit = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "dwindle" && desktop.dwindleTree.toggleSplit(client)) {
+            desktop.onLayoutChanged();
         }
-
-        const insertIndex = Actions.idxForHeight(rightColumn, Workspace.cursorPos.y);
-        window.moveToColumnAtIndex(rightColumn, insertIndex, FocusPassing.Type.None);
-        grid.desktop.centerOrFitVisibleColumn(rightColumn);
     };
 
-    // Hyprland SColumnData::up/down: swap the window with its neighbor
-    public readonly windowMoveUp = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.moveWindowUp(window);
+    // layoutmsg "swapsplit": swap the focused pane's children
+    public readonly swapSplit = (cm: ClientManager, dm: DesktopManager, client: ClientWrapper, desktop: Desktop) => {
+        if (desktop.mode === "dwindle" && desktop.dwindleTree.swapSplit(client)) {
+            desktop.onLayoutChanged();
+        }
     };
 
-    public readonly windowMoveDown = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.moveWindowDown(window);
+    // omarchy workspace layout cycle: dwindle -> floating -> scrolling
+    public readonly cycleLayout = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop !== undefined) {
+            this.config.modes.cycle(cm, desktop, false);
+        }
     };
+
+    public readonly cycleLayoutBack = (cm: ClientManager, dm: DesktopManager) => {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop !== undefined) {
+            this.config.modes.cycle(cm, desktop, true);
+        }
+    };
+
+    // ----- scrolling-only tape actions ---------------------------------
 
     // layoutmsg swapcol l/r (wrap_swapcol wraps the ends)
     public readonly columnSwapLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
@@ -183,15 +355,6 @@ class Actions {
             }
         }
         column.setWidthFraction(this.config.explicitColumnWidths[this.config.explicitColumnWidths.length - 1] ?? 0.49, true);
-    };
-
-    // layoutmsg colresize +/-<value> (relative to the current width)
-    public readonly columnWidthIncrease = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.adjustWidthFraction(this.config.columnWidthStep, true);
-    };
-
-    public readonly columnWidthDecrease = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        column.adjustWidthFraction(-this.config.columnWidthStep, true);
     };
 
     // layoutmsg colresize all <value>: set every column to the same width
@@ -469,5 +632,6 @@ namespace Actions {
         explicitColumnWidths: number[];
         columnWidthStep: number;
         scrollStep: number;
+        modes: ModesManager;
     }
 }

@@ -1,5 +1,14 @@
 class Desktop {
     public readonly grid: Grid;
+    // per-workspace layout mode, cycling like Omarchy's
+    // omarchy-hyprland-workspace-layout-toggle: dwindle -> floating ->
+    // scrolling -> dwindle
+    public mode: Desktop.Mode;
+    public readonly dwindleTree: DwindleTree<ClientWrapper>;
+    // windows the floating mode floated (Omarchy's omarchy-mode-floated tag);
+    // only these are re-tiled when the mode ends
+    public readonly floatingOwned = new Set<ClientWrapper>();
+    public floatingCascade = 0;
     private gestureScrollXInitial: number | null;
     private dirty: boolean;
     private dirtyScroll: boolean;
@@ -23,6 +32,8 @@ class Desktop {
         this.dirtyScroll = true;
         this.dirtyPins = true;
         this.focusInputMode = "none";
+        this.mode = "scrolling";
+        this.dwindleTree = new DwindleTree<ClientWrapper>();
         this.clientArea = Desktop.getClientArea(this.getScreen(), kwinDesktop);
         this.tilingArea = Desktop.getTilingArea(this.clientArea, kwinDesktop, pinManager, desktopConfig);
         this.grid = new Grid(this, layoutConfig, focusPasser);
@@ -216,8 +227,48 @@ class Desktop {
         if (!this.dirty) {
             return;
         }
-        this.grid.arrange(this.tilingArea.x - this.scrollX, this.getCurrentVisibleRange());
+        if (this.mode === "scrolling") {
+            this.grid.arrange(this.tilingArea.x - this.scrollX, this.getCurrentVisibleRange());
+        } else if (this.mode === "dwindle") {
+            this.arrangeDwindle();
+        }
+        // floating mode: windows are placed by their floating states
         this.dirty = false;
+    }
+
+    private arrangeDwindle() {
+        const gapsIn = this.grid.config.gapsInnerHorizontal;
+        this.dwindleTree.recalc(roundQtRect(this.tilingArea));
+        for (const client of this.dwindleTree.order()) {
+            const rect = this.dwindleTree.windowRectOf(client, roundQtRect(this.tilingArea), gapsIn, 10);
+            if (rect === null) {
+                continue;
+            }
+            const state = client.stateManager.getState();
+            if (state instanceof ClientState.Dwindled) {
+                state.arrange(rect);
+            }
+        }
+        const focused = this.grid.getLastFocusedWindow();
+        if (focused !== null) {
+            focused.client.ensureTransientsVisible(this.clientArea);
+        }
+    }
+
+    // tiled windows of the tape in layout order (columns left to right, top to
+    // bottom), used when switching the workspace mode
+    public getTapedClients() {
+        const clients: ClientWrapper[] = [];
+        for (let i = 0; i < this.grid.getColumnCount(); i++) {
+            const column = this.grid.getColumnAtIndex(i);
+            if (column === null) {
+                continue;
+            }
+            for (const window of column.getWindows()) {
+                clients.push(window.client);
+            }
+        }
+        return clients;
     }
 
     public forceArrange() {
@@ -252,4 +303,5 @@ namespace Desktop {
     }
 
     export type InputMode = "hard" | "click" | "soft" | "none";
+    export type Mode = "scrolling" | "dwindle" | "floating";
 }

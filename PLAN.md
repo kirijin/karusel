@@ -1,3 +1,24 @@
+# Status: implemented
+
+All three modes from this plan are implemented and tested:
+- ModesManager + per-desktop mode cycling (Meta+L / Meta+Alt+L, Omarchy's
+  dwindle -> floating -> scrolling order) — `src/lib/modes/ModesManager.ts`
+- FloatingMode — `src/lib/modes/FloatingMode.ts`
+  (`workspace-modes.lua` placement math)
+- DwindleTree + ClientState.Dwindled — `src/lib/layout/dwindle/`,
+  `src/lib/world/clientState/Dwindled.ts` (DwindleAlgorithm port)
+- mode-aware focus/swap/width dispatch in `src/lib/keyBindings/Actions.ts`
+
+Remaining work (known limitations):
+- mode persistence: KWin scripts cannot write files, so modes are
+  per-session; every workspace starts in scrolling (karusel's default)
+- live Plasma validation pending (no KWin session in the dev loop);
+  the mocked-world suites cover the transitions
+- `smart_resizing`, `use_active_for_splits`, split bias, preselect: not
+  ported (non-defaults in every config path exercised)
+
+---
+
 # Plan: porting Omarchy's tiling (dwindle) and floating modes to Karusel
 
 Phase 1 (carousel / Hyprland scrolling layout) is complete. This document

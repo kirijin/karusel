@@ -9,6 +9,10 @@ class World {
     // a focus move requested by a keybind action or the focus passer; consumed
     // by the next activation (Hyprland's INPUT_MODE_HARD)
     private pendingFocusMode: Desktop.InputMode | null;
+    // mode switches move windows between layout states; suppress the
+    // per-window tape fitting during a transition (one arrange at the end)
+    private transition = false;
+    private transitionDepth = 0;
 
     constructor(config: Config) {
         this.pendingFocusMode = null;
@@ -25,6 +29,7 @@ class World {
             explicitColumnWidths: explicitColumnWidths,
             columnWidthStep: 0.05,
             scrollStep: 150,
+            modes: new ModesManager(this),
         });
 
         this.screenResizedDelayer = new Delayer(1000, () => {
@@ -156,6 +161,47 @@ class World {
         const mode = this.pendingFocusMode;
         this.pendingFocusMode = null;
         return mode;
+    }
+
+    // mode-transition plumbing: per-window layout actions are suppressed while
+    // a workspace switches between dwindle/floating/scrolling; the transition
+    // itself issues a single arrange at the end
+    public beginTransition() {
+        this.transitionDepth++;
+        this.transition = true;
+    }
+
+    public endTransition() {
+        this.transitionDepth--;
+        if (this.transitionDepth <= 0) {
+            this.transitionDepth = 0;
+            this.transition = false;
+        }
+    }
+
+    public get isTransitioning() {
+        return this.transition;
+    }
+
+    // execute on the focused client regardless of its layout state (dwindle
+    // and floating windows are not tape windows)
+    public doIfFocused(
+        f: (clientManager: ClientManager, desktopManager: DesktopManager, client: ClientWrapper, desktop: Desktop) => void,
+    ) {
+        if (Workspace.activeWindow === null) {
+            return;
+        }
+        const client = this.clientManager.findClient(Workspace.activeWindow);
+        if (client === undefined) {
+            return;
+        }
+        const desktop = this.desktopManager.getDesktopForClient(client.kwinClient);
+        if (desktop === undefined) {
+            return;
+        }
+        this.fireDoListeners();
+        f(this.clientManager, this.desktopManager, client, desktop);
+        this.update();
     }
 
     public gestureScroll(amount: number) {
