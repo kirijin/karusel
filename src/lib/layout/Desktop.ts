@@ -153,6 +153,8 @@ class Desktop {
 
     // touchpad gesture: the tape moves with the finger (Hyprland's moveTape).
     // The tape may scroll away from the focused window; focus does not follow.
+    // The gesture progress reported by the QML handler is cumulative, so the
+    // position is computed from the gesture's start each time.
     public gestureScroll(amount: number) {
         if (!this.desktopConfig.gestureScroll || this.scrollInhibited) {
             return;
@@ -163,18 +165,7 @@ class Desktop {
         if (this.desktopConfig.gestureScrollInvert) {
             amount = -amount;
         }
-        this.gestureScrollPx(this.desktopConfig.gestureScrollStep * amount, false);
-    }
-
-    public gestureScrollPx(deltaPx: number, invert: boolean) {
-        if (this.scrollInhibited) {
-            return;
-        }
-        if (invert) {
-            deltaPx = -deltaPx;
-        }
-        this.grid.tape.adjustOffset(-deltaPx);
-        this.onLayoutChanged();
+        this.setScroll(this.gestureScrollXInitial + this.desktopConfig.gestureScrollStep * amount, false);
     }
 
     private clampTapeOffset() {

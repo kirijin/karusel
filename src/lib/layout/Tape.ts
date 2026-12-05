@@ -30,6 +30,10 @@ class Tape {
         this.offset = 0;
     }
 
+    private scrollInhibited() {
+        return this.config.isScrollInhibited?.() ?? false;
+    }
+
     // position of a known column; relies on identity when a getIndex callback
     // was given, otherwise scans by reference
     public index(column: TapeColumn) {
@@ -45,7 +49,11 @@ class Tape {
     }
 
     public setOffset(offset: number) {
-        // mirror CScrollTapeController::setOffset
+        // mirror CScrollTapeController::setOffset: while scrolling is inhibited
+        // the offset is frozen (and inhibitScroll captures the frozen value)
+        if (this.scrollInhibited()) {
+            return;
+        }
         this.offset = Math.max(0, offset);
     }
 
@@ -296,5 +304,8 @@ namespace Tape {
         usableHeight(): number;
         fullscreenOnOneColumn: boolean;
         focusFitMethod: number; // 0 center, 1 fit, 2 clamped center
+        // true while scrolling is inhibited: every tape motion is frozen
+        // (layoutmsg inhibit_scroll); camera centering still applies
+        isScrollInhibited?: () => boolean;
     }
 }

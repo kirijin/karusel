@@ -45,6 +45,11 @@ class Window {
             // window is maximized, fullscreen, or being manually resized, prevent fighting with the user
             return;
         }
+        if (this.client.kwinClient.minimized) {
+            // Hyprland keeps minimized windows tiled: the window stays in its
+            // column, hidden, and returns to the same slot on unminimize
+            return;
+        }
 
         let maximized = false;
         if (this.column.grid.config.reMaximize && this.isFocused()) {

@@ -31,6 +31,8 @@ Two bases went in:
   other activations need `follow_min_visible` of the column on screen.
 - The focused window in a column is remembered; jumping back to a column
   restores it (`lastFocusedTarget`).
+- Minimized windows stay tiled: they keep their column and return to the
+  same slot on unminimize, and the tape does not jump.
 - The tape can be scrolled away from the focused window (three-finger
   touchpad swipe); focus does not follow.
 - Closing the last column pulls the tape back by its width and clamps the

@@ -62,9 +62,10 @@ namespace ClientState {
             });
 
             manager.connect(kwinClient.minimizedChanged, () => {
-                console.assert(kwinClient.minimized);
-                world.do((clientManager, desktopManager) => {
-                    clientManager.minimizeClient(kwinClient);
+                world.do(() => {
+                    // the window stays tiled (Hyprland's behavior); the next
+                    // arrange skips it while minimized
+                    window.column.grid.desktop.onLayoutChanged();
                 });
             });
 

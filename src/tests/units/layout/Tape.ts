@@ -7,6 +7,7 @@ tests.register("Tape", 1, () => {
         fitMethod?: number;
         widths?: number[];
         usableWidth?: number;
+        isScrollInhibited?: () => boolean;
     }
 
     function makeTape(opts: Opts = {}) {
@@ -20,6 +21,7 @@ tests.register("Tape", 1, () => {
                     usableHeight: () => 600,
                     fullscreenOnOneColumn: opts.fsonc ?? true,
                     focusFitMethod: opts.fitMethod ?? 1,
+                    isScrollInhibited: opts.isScrollInhibited,
                 },
                 (i) => ({ widthFraction: widths[i] }),
                 () => widths.length,
@@ -165,5 +167,27 @@ tests.register("Tape", 1, () => {
         const { tape } = makeTape();
         tape.setOffset(400);
         Assert.equal(tape.normalizedOffset(), 0.5);
+    }
+
+    // inhibit_scroll: the tape freezes; every offset mutation is blocked,
+    // camera centering still applies (it writes the offset directly)
+    {
+        let inhibited = false;
+        const { tape } = makeTape({ isScrollInhibited: () => inhibited });
+        tape.setOffset(200);
+        inhibited = true;
+        tape.setOffset(0);
+        Assert.equal(tape.offset, 200, { message: "setOffset frozen while inhibited" });
+        tape.adjustOffset(-100);
+        Assert.equal(tape.offset, 200, { message: "adjustOffset frozen while inhibited" });
+        tape.centerStrip(0);
+        Assert.equal(tape.offset, 200, { message: "centerStrip frozen while inhibited" });
+        tape.fitStrip(0);
+        Assert.equal(tape.offset, 200, { message: "fitStrip frozen while inhibited" });
+        tape.snapToProjectedOffset(1.0);
+        Assert.equal(tape.offset, 200, { message: "snap frozen while inhibited" });
+        inhibited = false;
+        tape.fitStrip(0);
+        Assert.equal(tape.offset, 0, { message: "offset moves again after uninhibit" });
     }
 });

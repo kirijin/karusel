@@ -43,25 +43,17 @@ class Column {
         return this.grid.tape.index(this) > this.grid.tape.index(other);
     }
 
+    // Hyprland SColumnData::up/down: only the window ORDER changes; the per-slot
+    // target sizes stay where they are, so the moved window inherits the size
+    // of the slot it lands in
     public moveWindowUp(window: Window) {
         this.windows.moveBack(window);
-        this.swapTargetSizes(this.getWindowIndex(window), this.getWindowIndex(window) - 1);
         this.grid.desktop.onLayoutChanged();
     }
 
     public moveWindowDown(window: Window) {
         this.windows.moveForward(window);
-        this.swapTargetSizes(this.getWindowIndex(window), this.getWindowIndex(window) + 1);
         this.grid.desktop.onLayoutChanged();
-    }
-
-    private swapTargetSizes(i: number, j: number) {
-        if (i < 0 || j < 0 || i >= this.targetSizes.length || j >= this.targetSizes.length) {
-            return;
-        }
-        const tmp = this.targetSizes[i];
-        this.targetSizes[i] = this.targetSizes[j];
-        this.targetSizes[j] = tmp;
     }
 
     public getWindowCount() {

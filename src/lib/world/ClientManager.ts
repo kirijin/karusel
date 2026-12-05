@@ -92,11 +92,9 @@ class ClientManager {
             return;
         }
         if (client.stateManager.getState() instanceof ClientState.Tiled) {
-            const passFocus = kwinClient === this.lastFocusedClient ? FocusPassing.Type.Immediate : FocusPassing.Type.None;
-            client.stateManager.setState(
-                () => new ClientState.TiledMinimized(this.world, client),
-                passFocus,
-            );
+            // Hyprland keeps minimized windows tiled: the window stays in its
+            // column, hidden; unminimizing returns it to the same slot
+            client.kwinClient.minimized = true;
         }
     }
 

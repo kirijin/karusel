@@ -21,6 +21,7 @@ class Grid {
                 usableHeight: () => Math.max(1, this.desktop.tilingArea.height),
                 fullscreenOnOneColumn: config.fullscreenOnOneColumn,
                 focusFitMethod: config.focusFitMethod,
+                isScrollInhibited: () => this.desktop.isScrollInhibited,
             },
             (i) => this.getColumnAtIndex(i) ?? undefined,
             () => this.getColumnCount(),
