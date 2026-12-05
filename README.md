@@ -1,86 +1,122 @@
-# Karousel
-Scrollable tiling Kwin script. Works especially well with ultrawide screens.
-Use with [this](https://github.com/peterfajdiga/kwin4_effect_geometry_change) for animations.
+# Karusel
 
-https://github.com/peterfajdiga/karousel/assets/22796326/2ab62d18-09c7-45f9-8fda-e5e36b8d7a02
+KWin script replicating **Hyprland's scrolling layout** (the "carousel" tape)
+with **Omarchy's shipped defaults** — no tweaks, no extra modes.
 
-A scrollable tiling window manager tiles windows, but it does not maximize their widths. Instead, it leaves the width of windows to the user's control.
-Windows are automatically centered when possible. And when running out of width, windows can be scrolled through horizontally.
+Two bases went in:
 
-Similar window managers include [PaperWM](https://github.com/paperwm/PaperWM),
-[Niri](https://github.com/YaLTeR/niri), and
-[Cardboard](https://gitlab.com/cardboardwm/cardboard).
+- Karousel v0.18 (Peter Fajdiga) — the KWin window-management core:
+  per-desktop grids, virtual desktops/activities, transients, docks,
+  window rules, docking, pinning, focus passing, the test harness.
+- Hyprland `ScrollingAlgorithm.cpp` + `ScrollTapeController.cpp`
+  (main, as of Dec 2026) — the tape semantics, ported function by
+  function. Omarchy's defaults come from
+  `omacom/omarchy` (quattro): `default/hypr/looknfeel.lua`
+  (`scrolling.column_width = 0.49`, `general.gaps_in = 5`) and the
+  Hyprland scrolling defaults (`focus_fit_method = fit`,
+  `follow_focus = 1`, `follow_min_visible = 0.4`, `wrap_focus = true`,
+  `wrap_swapcol = true`, `fullscreen_on_one_column = true`,
+  `explicit_column_widths = "0.333, 0.5, 0.667, 1.0"`, `direction = right`).
 
-## Dependencies
-Karousel requires the following QML modules:
-- QtQuick 6.0
-- org.kde.kwin 3.0
-- org.kde.notification 1.0
+## Behavior (the Hyprland contract)
 
-## Limitations
-- Doesn't support multiple screens
-- Doesn't support windows on all desktops
-- Doesn't support windows on multiple activities
+- Windows live on a horizontal tape of columns; every column is
+  `column_width` (0.49) of the usable width, so ~2 columns fit per screen.
+- A lone column spans the whole width (`fullscreen_on_one_column`).
+- A new window opens in its **own column right after the focused one**
+  and the tape fits it into view (`newTarget`).
+- Focus moves (`Meta+A/D/W/S`) jump columns/windows; focus **wraps** at the
+  tape ends. Keyboard focus moves always scroll the tape (hard input);
+  mouse clicks scroll it only when the clicked column is not fully visible;
+  other activations need `follow_min_visible` of the column on screen.
+- The focused window in a column is remembered; jumping back to a column
+  restores it (`lastFocusedTarget`).
+- The tape can be scrolled away from the focused window (three-finger
+  touchpad swipe); focus does not follow.
+- Closing the last column pulls the tape back by its width and clamps the
+  offset (no dangling empty space past the last column).
+- Column widths are fractions clamped to `[0.05, 1.0]`; `colresize`
+  can set absolute widths, apply relative deltas, cycle the configure
+  list, or resize all columns (`fit all`).
+- Heights inside a column are fractions too: a new window takes
+  `1/(n+1)`, the rest shrink by `n/(n+1)`; closing one renormalizes.
+  Resizing a window's top/bottom edge trades height with its neighbor,
+  floored at 0.1 of the usable height.
+- `expel`/`consume`/`promote`/`consume_or_expel`/`swapcol` match the
+  Hyprland layout messages exactly, including wrap and edge-window
+  semantics.
+- `fit active/expand/all/visible/toend/tobeg`, `center`, `fit_into_view`,
+  `snap`, `inhibit_scroll` are all implemented as actions.
 
-## Installation
-First install the _org.kde.notification_ QML module (_qml-module-org-kde-notifications_ package on Ubuntu).
+## Undecoration
 
-Then download the [latest release](https://github.com/peterfajdiga/karousel/releases/latest) and extract it into _~/.local/share/kwin/scripts/_.
+By default karusel sets `noBorder = true` on **every tiled window** —
+Qt, KDE, GTK (server-side decorations) and anything else. Floating
+windows keep their decorations back so they stay draggable by their
+titlebar, which is what Omarchy's hyprbars does for floated windows.
+GTK apps that draw their own headerbars (CSD) keep those app-drawn
+headers — KWin cannot strip client-side chrome; that matches how those
+apps behave on Hyprland too (they'd render their own headerbars there).
 
-Or clone the repo and run `make install` (requires npm, node, and tsc).
+## Differences from Hyprland (KWin substrate, not behavior)
+
+- Virtual desktops: Hyprland workspaces are per-monitor; KDE desktops
+  get their own tape. Windows on multiple desktops/activities are
+  floated (karousel rule).
+- No workspace rule for `direction` (vertical tapes): karusel is
+  horizontal (Omarchy default) only.
+- Touchpad: Hyprland scrolls the tape with two-finger horizontal scroll;
+  KWin scripts cannot capture two-finger scrolls, so three-finger
+  swipes scroll the tape (disable KDE's workspace-switching gesture).
+- Animations run at KWin's speed; Hyprland's exact easing/`popin` are
+  compositor-specific and not replicated.
+- Keybindings keep karousel's KWin-safe letters (Meta+A/D/W/S instead of
+  arrows); the *behavior* each binding triggers is the Hyprland one.
 
 ## Key bindings
-The key bindings can be configured in KDE System Settings among KWin's own keyboard shortcuts.
-Here's the default ones:
-| Shortcut                 | Action                                                                                                                         |
-| ---                      | ---                                                                                                                            |
-| Meta+Space               | Toggle floating                                                                                                                |
-| Meta+A                   | Move focus left                                                                                                                |
-| Meta+D                   | Move focus right (Clashes with default KDE shortcuts, may require manual remapping)                                            |
-| Meta+W                   | Move focus up (Clashes with default KDE shortcuts, may require manual remapping)                                               |
-| Meta+S                   | Move focus down (Clashes with default KDE shortcuts, may require manual remapping)                                             |
-| (unassigned)             | Move focus to the next window in grid                                                                                          |
-| (unassigned)             | Move focus to the previous window in grid                                                                                      |
-| Meta+Home                | Move focus to start                                                                                                            |
-| Meta+End                 | Move focus to end                                                                                                              |
-| Meta+Shift+A             | Move window left (Moves window out of and into columns)                                                                        |
-| Meta+Shift+D             | Move window right (Moves window out of and into columns)                                                                       |
-| Meta+Shift+W             | Move window up                                                                                                                 |
-| Meta+Shift+S             | Move window down                                                                                                               |
-| (unassigned)             | Move window to the next position in grid                                                                                       |
-| (unassigned)             | Move window to the previous position in grid                                                                                   |
-| Meta+Shift+Home          | Move window to start                                                                                                           |
-| Meta+Shift+End           | Move window to end                                                                                                             |
-| (unassigned)             | Increase window height upwards                                                                                                 |
-| (unassigned)             | Increase window height downwards                                                                                               |
-| Meta+X                   | Toggle stacked layout for focused column (Only the active window visible)                                                      |
-| Meta+Ctrl+Shift+A        | Move column left                                                                                                               |
-| Meta+Ctrl+Shift+D        | Move column right                                                                                                              |
-| Meta+Ctrl+Shift+Home     | Move column to start                                                                                                           |
-| Meta+Ctrl+Shift+End      | Move column to end                                                                                                             |
-| (unassigned)             | Move column to the next desktop                                                                                                |
-| (unassigned)             | Move column to the previous desktop                                                                                            |
-| Meta+Ctrl++              | Increase column width                                                                                                          |
-| Meta+Ctrl+-              | Decrease column width                                                                                                          |
-| (unassigned)             | Increase column width to maximum                                                                                               |
-| (unassigned)             | Decrease column width to minimum                                                                                               |
-| Meta+R                   | Cycle through preset column widths                                                                                             |
-| Meta+Shift+R             | Cycle through preset column widths in reverse                                                                                  |
-| Meta+Ctrl+X              | Equalize widths of visible columns                                                                                             |
-| Meta+Ctrl+A              | Squeeze left column onto the screen (Clashes with default KDE shortcuts, may require manual remapping)                         |
-| Meta+Ctrl+D              | Squeeze right column onto the screen                                                                                           |
-| Meta+Alt+Return          | Center focused window (Scrolls so that the focused window is centered in the screen)                                           |
-| Meta+Alt+A               | Scroll one column to the left                                                                                                  |
-| Meta+Alt+D               | Scroll one column to the right                                                                                                 |
-| Meta+Alt+PgUp            | Scroll left                                                                                                                    |
-| Meta+Alt+PgDown          | Scroll right                                                                                                                   |
-| Meta+Alt+Home            | Scroll to start                                                                                                                |
-| Meta+Alt+End             | Scroll to end                                                                                                                  |
-| Meta+Ctrl+Return         | Move Karousel grid to the current screen                                                                                       |
-| (unassigned)             | Move this and all following columns to the next desktop                                                                        |
-| (unassigned)             | Move this and all following columns to the previous desktop                                                                    |
-| Meta+[N]                 | Move focus to column N (Clashes with default KDE shortcuts, may require manual remapping)                                      |
-| Meta+Shift+[N]           | Move window to column N (Requires manual remapping according to your keyboard layout, e.g. Meta+Shift+1 -> Meta+!)             |
-| Meta+Ctrl+Shift+[N]      | Move column to position N (Requires manual remapping according to your keyboard layout, e.g. Meta+Ctrl+Shift+1 -> Meta+Ctrl+!) |
-| Meta+Ctrl+Shift+F[N]     | Move column to desktop N                                                                                                       |
-| Meta+Ctrl+Shift+Alt+F[N] | Move this and all following columns to desktop N                                                                               |
+
+| Shortcut | Action |
+| --- | --- |
+| Meta+Space | Toggle floating |
+| Meta+A / Meta+D | Focus left/right (wraps) |
+| Meta+W / Meta+S | Focus up/down in column (wraps) |
+| Meta+Shift+A / D | Move window to previous/next column (lands under pointer) |
+| Meta+Shift+W / S | Move window up/down in column |
+| Meta+Ctrl+Shift+A / D | Swap column left/right (wraps) |
+| Meta+Ctrl++ / - | Increase/decrease column width (5% steps) |
+| Meta+R / Shift+R | Cycle configured column widths (colresize +conf / -conf) |
+| Meta+Ctrl+Return | Fit focused column to full width (fit active) |
+| Meta+Ctrl+X | Fit all columns on screen (fit all) |
+| Meta+Alt+Return | Fit the focused column into view |
+| Meta+Alt+A / D | Scroll one column left/right (move -col/+col) |
+| Meta+Alt+PgUp / PgDn | Scroll the tape (move +/-px) |
+| Meta+Alt+Home | Snap the tape to the nearest column |
+| Meta+Alt+X | Freeze the tape of the current desktop (inhibit_scroll) |
+
+Unassigned (implemented, bind in System Settings > Shortcuts > KWin):
+`fit expand`, `fit toend`, `fit tobeg`, `fit visible`, `column center`,
+`expel`, `promote`, `consume`, `consume_or_expel prev/next`.
+
+## Config
+
+All Hyprland scrolling knobs with Omarchy defaults; change them in
+System Settings > Window Management > KWin Scripts > Karusel, or via
+`kwriteconfig6 --file kwinrc --group karusel ...` (restart the script
+afterwards).
+
+## Build & install
+
+```sh
+pnpm install --ignore-scripts
+make build          # lint + tests + bundle + kcfg
+make install        # kpackagetool6 --type=KWin/Script --install=./package
+```
+
+Requires QtQuick 6.0, org.kde.kwin 3.0, org.kde.notification 1.0.
+
+## Status
+
+Behavior port complete: spawn, focus+tape, gestures, colresize,
+expel/consume/promote, swapcol, all fit variants, snap, inhibit,
+undecoration. Tiling (dwindle) and floating modes are planned — see
+PLAN.md.
