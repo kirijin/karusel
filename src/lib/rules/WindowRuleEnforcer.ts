@@ -35,7 +35,8 @@ class WindowRuleEnforcer {
             world.do((clientManager, desktopManager) => {
                 const desktop = desktopManager.getDesktopForClient(kwinClient);
                 if (shouldTile && desktop !== undefined) {
-                    clientManager.tileKwinClient(kwinClient, desktop.grid);
+                    // tile into the workspace's current layout mode
+                    clientManager.tileKwinClientIntoMode(kwinClient, desktop);
                 } else {
                     clientManager.floatKwinClient(kwinClient);
                 }

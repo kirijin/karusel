@@ -42,13 +42,6 @@ function init(config: Config) {
     return { qtMock, workspaceMock, world };
 }
 
-function getGridBounds(clientLeft: MockKwinClient, clientRight: MockKwinClient) {
-    const columnsWidth = rectRight(clientRight.getActualFrameGeometry()) - clientLeft.getActualFrameGeometry().x;
-    const left = tilingArea.x + Math.floor((tilingArea.width - columnsWidth) / 2);
-    const right = left + columnsWidth;
-    return { left, right };
-}
-
 // expected height of window j (0-based) in a column of windowsInColumn windows;
 // Hyprland's gap rules: no top inset for the first window, no bottom inset for
 // the last

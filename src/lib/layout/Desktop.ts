@@ -228,7 +228,7 @@ class Desktop {
             return;
         }
         if (this.mode === "scrolling") {
-            this.grid.arrange(this.tilingArea.x - this.scrollX, this.getCurrentVisibleRange());
+            this.grid.arrange(this.getCurrentVisibleRange());
         } else if (this.mode === "dwindle") {
             this.arrangeDwindle();
         }

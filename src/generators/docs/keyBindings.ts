@@ -56,13 +56,7 @@ function printCols(...columns: (string[] | string)[]) {
 }
 
 const empty: any = {};
-const keyBindings: DocsKeyBinding[] = Array.prototype.concat(
-    getKeyBindings(empty, empty).map(binding => ({
-        description: formatDescription(binding),
-        keySequence: binding.defaultKeySequence || "(unassigned)",
-    })),
-    getNumKeyBindings(empty, empty).map(binding => ({
-        description: formatDescription(binding),
-        keySequence: `${binding.defaultModifiers}+${binding.fKeys ? "F" : ""}[N]`,
-    })),
-);
+const keyBindings: DocsKeyBinding[] = getKeyBindings(empty, empty).map(binding => ({
+    description: formatDescription(binding),
+    keySequence: binding.defaultKeySequence || "(unassigned)",
+}));

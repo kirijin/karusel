@@ -119,11 +119,26 @@ class ClientManager {
         }
     }
 
-    public tileClient(client: ClientWrapper, grid: Grid) {
-        if (client.stateManager.getState() instanceof ClientState.Tiled) {
+    public tileClientIntoMode(client: ClientWrapper, desktop: Desktop) {
+        const state = client.stateManager.getState();
+        if (state instanceof ClientState.Tiled || state instanceof ClientState.Dwindled) {
             return;
         }
-        client.stateManager.setState(() => new ClientState.Tiled(this.world, client, grid), FocusPassing.Type.None);
+        // tile into the workspace's current layout mode
+        if (desktop.mode === "dwindle") {
+            client.stateManager.setState(() => new ClientState.Dwindled(this.world, client, desktop, desktop.dwindleTree.firstLeaf() ?? undefined), FocusPassing.Type.None);
+        } else {
+            client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
+        }
+        desktop.floatingOwned.delete(client);
+    }
+
+    public tileKwinClientIntoMode(kwinClient: KwinClient, desktop: Desktop) {
+        const client = this.clientMap.get(kwinClient);
+        if (client === undefined) {
+            return;
+        }
+        this.tileClientIntoMode(client, desktop);
     }
 
     public floatClient(client: ClientWrapper) {
@@ -131,14 +146,6 @@ class ClientManager {
             return;
         }
         client.stateManager.setState(() => new ClientState.Floating(this.world, client, true), FocusPassing.Type.None);
-    }
-
-    public tileKwinClient(kwinClient: KwinClient, grid: Grid) {
-        const client = this.clientMap.get(kwinClient);
-        if (client === undefined) {
-            return;
-        }
-        this.tileClient(client, grid);
     }
 
     public floatKwinClient(kwinClient: KwinClient) {
@@ -192,13 +199,7 @@ class ClientManager {
             if (desktop === undefined) {
                 return;
             }
-            // tile into the workspace's current mode
-            if (desktop.mode === "dwindle") {
-                client.stateManager.setState(() => new ClientState.Dwindled(this.world, client, desktop, desktop.dwindleTree.firstLeaf() ?? undefined), FocusPassing.Type.None);
-            } else {
-                client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
-            }
-            desktop.floatingOwned.delete(client);
+            this.tileClientIntoMode(client, desktop);
         } else if (clientState instanceof ClientState.Tiled || clientState instanceof ClientState.Dwindled) {
             client.stateManager.setState(() => new ClientState.Floating(this.world, client, true), FocusPassing.Type.None);
         }

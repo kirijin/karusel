@@ -60,5 +60,45 @@ class ModesManager {
 
         desktop.mode = next;
         this.world.do(() => {}); // one arrange pass over the whole world
+
+        // self-heal: a mid-switch conversion error may have left a layout
+        // window in a state that does not match the new mode - move it over so
+        // the workspace can never stay half-converted (user-floated windows
+        // are left floating on purpose)
+        if (next === "dwindle") {
+            for (const client of cm.getLayoutClients(desktop)) {
+                if (client.stateManager.getState() instanceof ClientState.Tiled) {
+                    cm.dwindleFromLayout(client, desktop, undefined);
+                }
+            }
+        } else if (next === "scrolling") {
+            for (const client of cm.getLayoutClients(desktop)) {
+                if (client.stateManager.getState() instanceof ClientState.Dwindled) {
+                    cm.tileFromLayout(client, desktop);
+                }
+            }
+        }
+        this.world.do(() => {}); // arrange after healing
+
+        // Hyprland recalculate(): entering a scrolling workspace fits the
+        // focused window into view (the per-window tape fits were suppressed
+        // during the switch)
+        if (next === "scrolling") {
+            let fitted = false;
+            if (Workspace.activeWindow !== null) {
+                const client = cm.findClient(Workspace.activeWindow);
+                const window = client !== undefined ? cm.findTiledWindow(client.kwinClient) : null;
+                if (window !== null) {
+                    desktop.scrollToColumn(window.column, "hard");
+                    fitted = true;
+                }
+            }
+            if (!fitted) {
+                const first = desktop.grid.getFirstColumn();
+                if (first !== null) {
+                    desktop.scrollToColumn(first, "hard");
+                }
+            }
+        }
     }
 }

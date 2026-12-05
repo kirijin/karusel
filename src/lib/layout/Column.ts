@@ -284,7 +284,7 @@ class Column {
         return lastFocusedWindow.column === this && lastFocusedWindow.isFocused();
     }
 
-    public arrange(x: number, visibleRange: Range, forceOpaque: boolean) {
+    public arrange(visibleRange: Range, forceOpaque: boolean) {
         if (this.grid.config.offScreenOpacity < 1.0 && !forceOpaque) {
             const opacity = Range.contains(visibleRange, this) ? 100 : this.grid.config.offScreenOpacity;
             for (const window of this.windows.iterator()) {

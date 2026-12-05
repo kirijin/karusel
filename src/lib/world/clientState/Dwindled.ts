@@ -293,10 +293,6 @@ namespace ClientState {
             this.desktop.onLayoutChanged();
         }
 
-        public onUserFocus() {
-            this.desktop.onLayoutChanged();
-        }
-
         // Hyprland resizeTarget (non smart_resizing path): dragging a window's
         // edge adjusts the split ratio of the closest pane along that axis
         public onUserResize(deltaW: number, deltaH: number) {

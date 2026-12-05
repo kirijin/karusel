@@ -303,6 +303,16 @@ class Actions {
         }
     };
 
+    // tape-only actions: guard against the other workspace modes (their
+    // bindings stay harmless there instead of mutating the stale tape)
+    private scrollingDesktop(dm: DesktopManager) {
+        const desktop = dm.getCurrentDesktop();
+        if (desktop === undefined || desktop.mode !== "scrolling") {
+            return null;
+        }
+        return desktop;
+    }
+
     // ----- scrolling-only tape actions ---------------------------------
 
     // layoutmsg swapcol l/r (wrap_swapcol wraps the ends)
@@ -359,8 +369,8 @@ class Actions {
 
     // layoutmsg colresize all <value>: set every column to the same width
     public readonly columnsWidthEqualize = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop === null) {
             return;
         }
         const width = 1 / Math.max(1, desktop.grid.getColumnCount());
@@ -439,8 +449,8 @@ class Actions {
 
     // layoutmsg "fit all"
     public readonly fitAll = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop === null) {
             return;
         }
         const count = desktop.grid.getColumnCount();
@@ -456,8 +466,8 @@ class Actions {
 
     // layoutmsg "fit visible"
     public readonly fitVisible = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop === null) {
             return;
         }
         const visible: Column[] = [];
@@ -546,8 +556,8 @@ class Actions {
     // layoutmsg "move -col/+col": jump one column, focusing its edge window
     // (+col focuses the first window, -col the last, like Hyprland)
     public readonly scrollLeftColumn = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop === null) {
             return;
         }
         const focusedColumn = desktop.grid.getLastFocusedColumn();
@@ -564,8 +574,8 @@ class Actions {
     };
 
     public readonly scrollRightColumn = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop === undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop === null) {
             return;
         }
         const focusedColumn = desktop.grid.getLastFocusedColumn();
@@ -583,15 +593,15 @@ class Actions {
 
     // layoutmsg "move +/-px": shift the tape by a fixed amount
     public readonly scrollLeft = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop !== undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop !== null) {
             desktop.adjustScroll(-this.config.scrollStep, false);
         }
     };
 
     public readonly scrollRight = (cm: ClientManager, dm: DesktopManager) => {
-        const desktop = dm.getCurrentDesktop();
-        if (desktop !== undefined) {
+        const desktop = this.scrollingDesktop(dm);
+        if (desktop !== null) {
             desktop.adjustScroll(this.config.scrollStep, false);
         }
     };

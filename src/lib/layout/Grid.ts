@@ -163,11 +163,9 @@ class Grid {
         }
     }
 
-    public arrange(x: number, visibleRange: Range) {
+    public arrange(visibleRange: Range) {
         for (const column of this.columns.iterator()) {
-            // column placement is driven by the tape; x only carries the
-            // tiling-area origin
-            column.arrange(x, visibleRange, this.userResize);
+            column.arrange(visibleRange, this.userResize);
         }
 
         const focusedWindow = this.getLastFocusedWindow();
