@@ -87,7 +87,7 @@ make qjs-check   # parses the bundle with real Qt6 QJSEngine in distrobox "dev"
 make install     # kpackagetool6 upgrade into ~/.local/share/kwin/scripts
 ```
 
-Tests run via `./run-ts.sh ./src/tests "<pattern>"` — 13 flow/unit tests.
+Tests run via `./run-ts.sh ./src/tests "<pattern>"` — 14 flow/unit tests.
 Mutation-check new behavior: invert the condition, the matching test must fail,
 restore. After any scripted block edit, grep for the removed identifiers and
 recompile immediately.
