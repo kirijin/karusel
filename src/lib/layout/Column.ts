@@ -8,6 +8,9 @@ class Column {
     // targetSizes semantics
     private readonly targetSizes: number[];
     private focusTaker: Window | null;
+    private lastArrangeX: number | null;
+    private lastArrangeWidth: number;
+    private arrangeDirty: boolean;
     public static readonly minColumnWidth = 0.05;
 
     // user spec: a window's width never exceeds screen width - 8px (the tape
@@ -28,11 +31,15 @@ class Column {
         this.windows = new LinkedList();
         this.targetSizes = [];
         this.focusTaker = null;
+        this.lastArrangeX = null;
+        this.lastArrangeWidth = 0;
+        this.arrangeDirty = true;
         this.grid = grid;
         this.grid.onColumnAdded(this, leftColumn);
     }
 
     public moveToGrid(targetGrid: Grid, leftColumn: Column | null) {
+        this.markArrangeDirty();
         if (targetGrid === this.grid) {
             this.grid.moveColumn(this, leftColumn);
         } else {
@@ -97,7 +104,23 @@ class Column {
     // pixel width on screen: the tape strip size (fullscreen_on_one_column
     // makes a lone column span the usable width)
     public getWidth() {
-        return this.grid.tape.stripSize(this.grid.tape.index(this));
+        return this.widthFraction * this.grid.tape.usableWidth();
+    }
+
+    public markArrangeDirty() {
+        this.arrangeDirty = true;
+    }
+
+    public shouldArrange(x: number, width: number, viewportWidth: number) {
+        if (this.arrangeDirty || this.lastArrangeX === null) {
+            return true;
+        }
+        return Column.intersectsViewport(x, width, viewportWidth)
+            || Column.intersectsViewport(this.lastArrangeX, this.lastArrangeWidth, viewportWidth);
+    }
+
+    private static intersectsViewport(x: number, width: number, viewportWidth: number) {
+        return x + width > 0 && x < viewportWidth;
     }
 
     public setWidthFraction(fraction: number, applyScroll: boolean) {
@@ -106,6 +129,7 @@ class Column {
             return;
         }
         this.widthFraction = clamped;
+        this.markArrangeDirty();
         this.grid.onColumnWidthChanged(this);
         if (applyScroll) {
             const index = this.grid.tape.index(this);
@@ -210,6 +234,7 @@ class Column {
 
         this.windowsInsertAtIndex(window, index);
         this.targetSizes.splice(index, 0, newSize);
+        this.markArrangeDirty();
 
         this.grid.desktop.onLayoutChanged();
     }
@@ -218,6 +243,7 @@ class Column {
         const index = this.getWindowIndex(window);
         this.windows.remove(window);
         this.targetSizes.splice(index, 1);
+        this.markArrangeDirty();
 
         if (this.targetSizes.length > 0) {
             let total = 0;
@@ -271,26 +297,28 @@ class Column {
         return lastFocusedWindow.column === this && lastFocusedWindow.isFocused();
     }
 
-    public arrange(visibleRange: Range, forceOpaque: boolean) {
+    public arrange(stripX: number, stripWidth: number) {
+        this.arrangeDirty = false;
+        this.lastArrangeX = stripX;
+        this.lastArrangeWidth = stripWidth;
         // Hyprland's targetBoxWithGaps: windows are inset by gaps_in on the
         // left and right, and vertically between neighbors (no top inset for
         // the first window, no bottom inset for the last)
-        const tape = this.grid.tape;
-        const index = tape.index(this);
-        const strip = tape.stripBox(index);
         const gap = this.grid.config.gapsInnerHorizontal;
+        const usableHeight = this.grid.tape.usableHeight();
+        const tilingArea = this.grid.desktop.tilingArea;
         const windowCount = this.windows.length();
+        const left = Math.round(tilingArea.x + stripX + gap);
+        const width = Math.round(stripWidth - 2 * gap);
 
-        let y = this.grid.desktop.tilingArea.y;
+        let y = tilingArea.y;
         let j = 0;
         for (const window of this.windows.iterator()) {
-            const box = tape.targetBox(index, j);
+            const targetHeight = this.getTargetSizeAtIndex(j) * usableHeight;
             const top = Math.round(y + (j > 0 ? gap : 0));
-            const height = Math.round(box.height - (j > 0 ? gap : 0) - (j < windowCount - 1 ? gap : 0));
-            const left = Math.round(this.grid.desktop.tilingArea.x + strip.x + gap);
-            const width = Math.round(strip.width - 2 * gap);
+            const height = Math.round(targetHeight - (j > 0 ? gap : 0) - (j < windowCount - 1 ? gap : 0));
             window.arrange(left, top, width, height);
-            y += Math.round(box.height);
+            y += Math.round(targetHeight);
             j++;
         }
     }

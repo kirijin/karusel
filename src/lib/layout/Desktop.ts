@@ -4,6 +4,7 @@ class Desktop {
     private dirty: boolean;
     private dirtyScroll: boolean;
     private dirtyPins: boolean;
+    private lastAreaCheck: number;
     public clientArea: QmlRect;
     public tilingArea: QmlRect;
     // how the current focus change should drive the tape; mirrors Hyprland's
@@ -22,6 +23,7 @@ class Desktop {
         this.dirty = true;
         this.dirtyScroll = true;
         this.dirtyPins = true;
+        this.lastAreaCheck = 0;
         this.focusInputMode = "none";
         this.clientArea = Desktop.getClientArea(this.getScreen(), kwinDesktop);
         this.tilingArea = Desktop.getTilingArea(this.clientArea, kwinDesktop, pinManager, desktopConfig);
@@ -116,17 +118,6 @@ class Desktop {
         this.scrollToColumn(focusedColumn, "none");
     }
 
-    private getVisibleRange(scrollX: number) {
-        return Range.create(scrollX, this.tilingArea.width);
-    }
-
-    public getCurrentVisibleRange() {
-        // camera policy first: content that fits is centered (Hyprland's
-        // calculateCameraOffset), an overflowing negative offset resets to 0
-        this.tape.cameraOffset();
-        return this.getVisibleRange(this.scrollX);
-    }
-
     public get scrollX() {
         return this.grid.tape.offset;
     }
@@ -214,11 +205,17 @@ class Desktop {
     }
 
     public arrange() {
-        this.updateArea();
+        // area changes (panels, struts) are rare; polling at 10 Hz keeps
+        // gestures and no-op events from crossing into KWin every frame
+        const now = Date.now();
+        if (this.dirtyPins || now - this.lastAreaCheck >= 100) {
+            this.lastAreaCheck = now;
+            this.updateArea();
+        }
         if (!this.dirty) {
             return;
         }
-        this.grid.arrange(this.getCurrentVisibleRange());
+        this.grid.arrange();
         this.dirty = false;
     }
 

@@ -32,6 +32,7 @@ class MockKwinClient {
     private _tile: Tile|null = null;
     public opacity = 1.0;
     public noBorder = false;
+    public frameGeometrySetCount = 0;
 
     public readonly fullScreenChanged = new MockQSignal<[]>();
     public readonly desktopsChanged = new MockQSignal<[]>();
@@ -181,6 +182,7 @@ class MockKwinClient {
     }
 
     public set frameGeometry(frameGeometry: MockQmlRect) {
+        this.frameGeometrySetCount++;
         const oldFrameGeometry = this._frameGeometry;
         if (frameGeometry.width !== oldFrameGeometry.width || frameGeometry.height !== oldFrameGeometry.height) {
             // on Wayland, a size change makes Kwin send a configure event to the client

@@ -180,6 +180,8 @@ tests.register("Tape", 1, () => {
         Assert.equal(tape.offset, 200, { message: "fitStrip frozen while inhibited" });
         tape.snapToProjectedOffset(1.0);
         Assert.equal(tape.offset, 200, { message: "snap frozen while inhibited" });
+        tape.clampedCenterStrip(1);
+        Assert.equal(tape.offset, 200, { message: "clampedCenterStrip frozen while inhibited" });
         inhibited = false;
         tape.fitStrip(0);
         Assert.equal(tape.offset, 0, { message: "offset moves again after uninhibit" });

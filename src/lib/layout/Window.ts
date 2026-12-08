@@ -81,6 +81,7 @@ class Window {
         }
         this.client.setFullScreen(false);
         this.client.setMaximize(false, false);
+        this.column.markArrangeDirty();
     }
 
     public onMaximizedChanged(maximizedMode: MaximizedMode) {
@@ -89,6 +90,7 @@ class Window {
         if (this.isFocused()) {
             this.focusedState.maximizedMode = maximizedMode;
         }
+        this.column.markArrangeDirty();
         this.column.grid.desktop.onLayoutChanged();
     }
 
@@ -97,12 +99,14 @@ class Window {
         if (this.isFocused()) {
             this.focusedState.fullScreen = fullScreen;
         }
+        this.column.markArrangeDirty();
         this.column.grid.desktop.onLayoutChanged();
     }
 
     public onFrameGeometryChanged() {
         // a tiled window resized by the app is put back by the next arrange
         // (Hyprland does the same: tiled geometry is layout-owned)
+        this.column.markArrangeDirty();
         this.column.grid.desktop.onLayoutChanged();
     }
 

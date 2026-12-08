@@ -34,7 +34,7 @@ class ClientWrapper {
             }
             this.lastPlacement = Qt.rect(x, y, width, height);
             this.kwinClient.frameGeometry = this.lastPlacement;
-            if (this.kwinClient.frameGeometry !== this.lastPlacement) {
+            if (!rectEquals(this.kwinClient.frameGeometry, this.lastPlacement)) {
                 // frameGeometry assignment failed. This sometimes happens on Wayland
                 // when a window is off-screen, effectively making it stuck there.
                 this.kwinClient.frameGeometry.x = x; // This makes it unstuck.
@@ -122,7 +122,7 @@ class ClientWrapper {
     }
 
     public isManipulatingGeometry(newGeometry: QmlRect | null) {
-        if (newGeometry !== null && newGeometry === this.lastPlacement) {
+        if (newGeometry !== null && this.lastPlacement !== null && rectEquals(newGeometry, this.lastPlacement)) {
             return true;
         }
         return this.manipulatingGeometry.isDoing();

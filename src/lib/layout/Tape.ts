@@ -105,8 +105,7 @@ class Tape {
     // calculateCameraOffset: content that fits the viewport is centered
     // (negative offset). Overflowing content keeps the offset as set: the
     // focused column is centered by its own path (focus/resize)
-    public cameraOffset() {
-        const maxExtent = this.maxExtent();
+    public cameraOffset(maxExtent = this.maxExtent()) {
         const usablePrimary = this.usableWidth();
 
         if (maxExtent < usablePrimary) {
@@ -174,7 +173,7 @@ class Tape {
         const size = this.stripSize(i);
         const limit = Math.max(0, this.maxExtent() - this.usableWidth());
         const center = start - (this.usableWidth() - size) / 2.0;
-        this.offset = Math.min(Math.max(center, 0), limit);
+        this.setOffset(Math.min(Math.max(center, 0), limit));
     }
 
     // focus_fit_method: 0 = center, 1 = fit, 2 = clamped center (default 1)

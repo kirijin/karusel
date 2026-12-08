@@ -141,38 +141,23 @@ class Grid {
         return lastFocusedColumn.getFocusTaker();
     }
 
-    public getLeftmostVisibleColumn(visibleRange: Range) {
+    public arrange() {
+        const usableWidth = this.tape.usableWidth();
+        let total = 0;
         for (const column of this.columns.iterator()) {
-            if (Range.contains(visibleRange, column)) {
-                return column;
-            }
+            total += column.widthFraction * usableWidth;
         }
-        return null;
-    }
 
-    public getRightmostVisibleColumn(visibleRange: Range) {
-        let last = null;
+        // one camera pass for the whole tape; only strips that are visible now,
+        // were visible at their last placement (so they leave the screen), or
+        // changed content are written. Offscreen columns catch up on scroll.
+        let x = -this.tape.cameraOffset(total);
         for (const column of this.columns.iterator()) {
-            if (Range.contains(visibleRange, column)) {
-                last = column;
-            } else if (last !== null) {
-                break;
+            const width = column.widthFraction * usableWidth;
+            if (column.shouldArrange(x, width, usableWidth)) {
+                column.arrange(x, width);
             }
-        }
-        return last;
-    }
-
-    public *getVisibleColumns(visibleRange: Range) {
-        for (const column of this.columns.iterator()) {
-            if (Range.contains(visibleRange, column)) {
-                yield column;
-            }
-        }
-    }
-
-    public arrange(visibleRange: Range) {
-        for (const column of this.columns.iterator()) {
-            column.arrange(visibleRange, this.userResize);
+            x += width;
         }
 
         const focusedWindow = this.getLastFocusedWindow();
