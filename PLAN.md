@@ -1,8 +1,9 @@
 # Status: implemented
 
 All three modes from this plan are implemented and tested:
-- ModesManager + per-desktop mode cycling (Meta+L / Meta+Alt+L, Omarchy's
-  dwindle -> floating -> scrolling order) — `src/lib/modes/ModesManager.ts`
+- ModesManager + per-desktop mode cycling (Meta+Shift+L / Meta+Alt+Shift+L,
+  Omarchy's dwindle -> floating -> scrolling order, KDE owns Meta+L) —
+  `src/lib/modes/ModesManager.ts`
 - FloatingMode — `src/lib/modes/FloatingMode.ts`
   (`workspace-modes.lua` placement math)
 - DwindleTree + ClientState.Dwindled — `src/lib/layout/dwindle/`,
@@ -82,7 +83,8 @@ tree restructures, barring `smart_resizing`).
   keep the window rule/desktop machinery untouched.
 - Keybindings: Super+J togglesplit, Super+Swap, arrows for neighbors;
   `dwindle` actions live alongside the scrolling ones; the toggle
-  shortcut (Meta+L) cycles modes per desktop and persists
+  shortcut (Meta+Shift+L; KDE's Meta+L is Lock Session) cycles modes
+  per desktop and persists
   `~/.local/state/karusel/modes/<desktop>.json`.
 
 ## Mode 3: Floating
@@ -131,7 +133,7 @@ tree restructures, barring `smart_resizing`).
   Wayland; skip shadows, apply the opacity rule (1.0 for mode-floated
   windows, and only when `window-glassy` toggle is off — that toggle is
   an Omarchy theming extra, out of scope).
-- Mode switch UI: Meta+L cycles per desktop, persisted.
+- Mode switch UI: Meta+Shift+L cycles per desktop, persisted.
 
 ### Deliverable shape
 

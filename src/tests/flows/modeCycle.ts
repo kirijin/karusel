@@ -1,6 +1,7 @@
 // Workspace layout mode cycling: scrolling -> dwindle -> floating ->
 // scrolling (Omarchy's omarchy-hyprland-workspace-layout-toggle contract,
-// Meta+L), with every window moving between layouts and back.
+// karusel's cycle-layout action), with every window moving between
+// layouts and back.
 tests.register("karusel mode cycle", 1, () => {
     const config = getDefaultConfig();
     const { qtMock, workspaceMock, world } = init(config);

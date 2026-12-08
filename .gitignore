@@ -2,6 +2,7 @@
 /package/contents/config/main.xml
 /karusel*.tar.gz
 run-ts-tmp.js
+/tools/.qjscheck
 
 /node_modules
 /.idea

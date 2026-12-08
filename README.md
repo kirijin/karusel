@@ -53,8 +53,10 @@ Two bases went in:
 ## Workspace layout modes (Omarchy's cycle)
 
 Every workspace cycles **dwindle -> floating -> scrolling -> dwindle**
-with `Meta+L` (backwards `Meta+Alt+L`), exactly Omarchy's
-`omarchy-hyprland-workspace-layout-toggle` contract. The mode is a
+with `Meta+Shift+L` (backwards `Meta+Alt+Shift+L`), exactly Omarchy's
+`omarchy-hyprland-workspace-layout-toggle` contract (Omarchy's plain
+`Super+L` is KDE's Lock Session, so the default keys stay on the L
+column with Shift). The mode is a
 property of the workspace; windows move between layouts on switch and
 back, and the mode remembers which windows it floated (only those are
 re-tiled when the mode ends). Modes are per-session: a KWin script
@@ -114,25 +116,27 @@ apps behave on Hyprland too (they'd render their own headerbars there).
   swipes scroll the tape (disable KDE's workspace-switching gesture).
 - Animations run at KWin's speed; Hyprland's exact easing/`popin` are
   compositor-specific and not replicated.
-- Keybindings keep karousel's KWin-safe letters (Meta+A/D/W/S instead of
-  arrows); the *behavior* each binding triggers is the Hyprland one.
+- Keybindings keep karousel's KWin-safe letters (Meta+A/S free; Meta+D
+  and Meta+W are KDE's Show Desktop/Overview, so focus right/up sit on
+  Meta+Ctrl+D/Meta+Ctrl+W); the *behavior* each binding triggers is the
+  Hyprland one.
 
 ## Key bindings
 
 | Shortcut | Action |
 | --- | --- |
 | Meta+Space | Toggle floating |
-| Meta+A / Meta+D | Focus left/right (wraps) |
-| Meta+W / Meta+S | Focus up/down in column (wraps) |
+| Meta+A / Meta+Ctrl+D | Focus left/right (wraps) |
+| Meta+Ctrl+W / Meta+S | Focus up/down in column (wraps) |
 | Meta+Shift+A / D | Move window to previous/next column (lands under pointer) |
 | Meta+Shift+W / S | Move window up/down in column |
 | Meta+Ctrl+Shift+A / D | Swap column left/right (wraps) |
-| Meta+L / Meta+Alt+L | Cycle the workspace layout (dwindle -> floating -> scrolling / back) |
+| Meta+Shift+L / Meta+Alt+Shift+L | Cycle the workspace layout (dwindle -> floating -> scrolling / back) |
 | Meta+J | Toggle the split orientation (dwindle, togglesplit) |
 | Meta+Ctrl++ / - | Column width; in dwindle the focused split ratio |
 | Meta+R / Shift+R | Cycle configured column widths (colresize +conf / -conf) |
 | Meta+Ctrl+Return | Fit focused column to full width (fit active) |
-| Meta+Ctrl+X | Fit all columns on screen (fit all) |
+| Meta+Ctrl+Shift+X | Fit all columns on screen (fit all) |
 | Meta+Alt+Return | Fit the focused column into view |
 | Meta+Alt+A / D | Scroll one column left/right (move -col/+col) |
 | Meta+Alt+PgUp / PgDn | Scroll the tape (move +/-px) |
@@ -155,6 +159,9 @@ afterwards).
 ```sh
 pnpm install --ignore-scripts
 make build          # lint + tests + bundle + kcfg
+make qjs-check      # parse the bundle with the real Qt 6 QJSEngine — KWin
+                    # rejects object spread, Node tests don't (needs a
+                    # distrobox "dev" with qt6-qtdeclarative-devel)
 make install        # kpackagetool6 --type=KWin/Script --install=./package
 ```
 
@@ -167,5 +174,5 @@ scrolling (tape: spawn, focus+tape, gestures, colresize,
 expel/consume/promote, swapcol, all fit variants, snap, inhibit,
 undecoration), dwindle (tree, togglesplit, split ratio, swap, gaps)
 and floating (in-place/cascade placement, open-rule floats), cycling
-per workspace with Meta+L. Live Plasma validation still pending — see
+per workspace with Meta+Shift+L. Live Plasma validation still pending — see
 the limitations below.

@@ -15,15 +15,15 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
         {
             name: "focus-right",
             description: "Move focus right",
-            comment: "Clashes with default KDE shortcuts, may require manual remapping",
-            defaultKeySequence: "Meta+D",
+            comment: "Meta+D is KWin's Show Desktop; remapped to Meta+Ctrl+D",
+            defaultKeySequence: "Meta+Ctrl+D",
             action: () => world.doIfFocused(actions.focusRight),
         },
         {
             name: "focus-up",
             description: "Move focus up",
-            comment: "Clashes with default KDE shortcuts, may require manual remapping",
-            defaultKeySequence: "Meta+W",
+            comment: "Meta+W is KWin's Overview; remapped to Meta+Ctrl+W",
+            defaultKeySequence: "Meta+Ctrl+W",
             action: () => world.doIfFocused(actions.focusUp),
         },
         {
@@ -109,8 +109,8 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
         {
             name: "fit-all",
             description: "Fit all columns on the screen",
-            comment: "hyprland layoutmsg fit all",
-            defaultKeySequence: "Meta+Ctrl+X",
+            comment: "hyprland layoutmsg fit all; Meta+Ctrl+X is Plasma's clipboard action menu",
+            defaultKeySequence: "Meta+Ctrl+Shift+X",
             action: () => world.do(actions.fitAll),
         },
         {
@@ -196,15 +196,15 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
         {
             name: "cycle-layout",
             description: "Cycle the workspace layout",
-            comment: "omarchy SUPER + L: dwindle -> floating -> scrolling",
-            defaultKeySequence: "Meta+L",
+            comment: "omarchy SUPER + L: dwindle -> floating -> scrolling; KDE owns Meta+L (Lock Session), so the default is Meta+Shift+L",
+            defaultKeySequence: "Meta+Shift+L",
             action: () => world.do(actions.cycleLayout),
         },
         {
             name: "cycle-layout-back",
             description: "Cycle the workspace layout backwards",
-            comment: "omarchy SUPER + ALT + L",
-            defaultKeySequence: "Meta+Alt+L",
+            comment: "omarchy SUPER + ALT + L; Meta+Alt+L is the keyboard layout switch, so the default is Meta+Alt+Shift+L",
+            defaultKeySequence: "Meta+Alt+Shift+L",
             action: () => world.do(actions.cycleLayoutBack),
         },
         {

@@ -124,7 +124,7 @@ class DwindleTree<T> {
         // there are no boxes yet (mode switch), then the area box stands in
         const openingBox = opening.box ?? areaBox ?? null;
         const pane: TreeNode<T> = {
-            isPane: true, parent: null, children: [], splitTop: false, splitRatio: this.defaultSplitRatio, target: null, box: openingBox ? { ...openingBox } : null,
+            isPane: true, parent: null, children: [], splitTop: false, splitRatio: this.defaultSplitRatio, target: null, box: openingBox ? Object.assign({}, openingBox) : null,
         };
 
         // Hyprland: SIDEBYSIDE = box.w > box.h * split_width_multiplier; with
