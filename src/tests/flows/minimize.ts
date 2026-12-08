@@ -47,3 +47,33 @@ tests.register("karusel minimize frees the column", 1, () => {
     Assert.equal(client2.getActualFrameGeometry().width, 500, { message: "the column keeps the window's own width" });
     Assert.equal(stateOf(client2), "Tiled");
 });
+
+// Minimize with remaining overflow: KWin auto-focuses a neighbor whose column
+// is ~50% visible (soft would bail) - the camera must still center it.
+tests.register("karusel minimize centers the auto-focused window", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+
+    const [c1, c2, c3] = workspaceMock.createClientsWithWidths(500, 500, 500);
+    Assert.assert(workspaceMock.activeWindow === c3);
+    const cm = getClientManager(world);
+
+    function getDesktop() {
+        let desktop: Desktop | undefined;
+        world.do((a, b) => desktop = b.getCurrentDesktop());
+        return desktop!;
+    }
+    const desk = getDesktop();
+    world.do(() => {}); // arrange: the spawned column is centered, clamped at the tape end
+    Assert.equal(Math.round(desk.tape.offset), 752, { message: "spawn: focused column centered, clamped at the tape end" });
+
+    // minimize the focused window: its column closes, KWin auto-focuses the neighbor
+    c3.minimized = true;
+    workspaceMock.activeWindow = c2; // the auto-focus
+    world.do(() => {});
+
+    // the auto-focused column is centered (clamped at the tape end), not left half-visible
+    Assert.equal(Math.round(desk.tape.offset), 242, { message: "the auto-focused column is centered after the minimize" });
+    Assert.assert(desk.tape.isStripVisible(desk.grid.tape.index(cm.findTiledWindow(c2)!.column), true),
+        { message: "the auto-focused column is fully in view" });
+});
