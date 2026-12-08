@@ -26,7 +26,7 @@ tests.register("karusel camera centers the focused column", 1, () => {
 
     qtMock.fireShortcut("karusel-focus-left");
     world.do(() => {});
-    Assert.equal(desk.tape.offset, 0, { message: "the first column centers as far as the tape start allows" });
+    Assert.equal(desk.tape.offset, -(778 - 310) / 2, { message: "the first column is centered: the desktop shows around it" });
     Assert.assert(desk.tape.isStripVisible(desk.grid.tape.index(desk.grid.getColumnAtIndex(0)!), true),
         { message: "the focused column is fully in view" });
 

@@ -46,7 +46,7 @@ class Grid {
             if (focused !== null) {
                 const index = this.tape.index(focused);
                 if (index >= 0) {
-                    this.tape.clampedCenterStrip(index);
+                    this.tape.centerStrip(index);
                 }
             }
             this.desktop.arrange();

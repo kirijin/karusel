@@ -50,11 +50,13 @@ class Tape {
 
     public setOffset(offset: number) {
         // mirror CScrollTapeController::setOffset: while scrolling is inhibited
-        // the offset is frozen (and inhibitScroll captures the frozen value)
+        // the offset is frozen (and inhibitScroll captures the frozen value).
+        // No clamp: centered content needs negative offsets; cameraOffset()
+        // governs the camera at arrange time.
         if (this.scrollInhibited()) {
             return;
         }
-        this.offset = Math.max(0, offset);
+        this.offset = offset;
     }
 
     public adjustOffset(delta: number) {
@@ -101,17 +103,18 @@ class Tape {
     }
 
     // calculateCameraOffset: content that fits the viewport is centered
-    // (negative offset), an overflow resets a negative offset back to 0 unless
-    // the fit method is center (which is allowed to go negative)
+    // (negative offset). Overflowing content keeps the offset as set: the
+    // focused column is centered by its own path (focus/resize)
     public cameraOffset() {
         const maxExtent = this.maxExtent();
         const usablePrimary = this.usableWidth();
 
         if (maxExtent < usablePrimary) {
+            // content fits: center it on the screen
             this.offset = (maxExtent - usablePrimary) / 2.0;
-        } else if (this.offset < 0 && this.config.focusFitMethod !== 0) {
-            this.setOffset(0);
         }
+        // content overflows: the offset is authoritative - focus/resize center
+        // the focused column on the screen (niri), scroll actions move freely
 
         return this.offset;
     }
@@ -140,7 +143,9 @@ class Tape {
         return this.getTargetSize(i, j);
     }
 
-    // centerStrip: offset = stripStart - (usable - stripSize)/2
+    // centerStrip: offset = stripStart - (usable - stripSize)/2 - via
+    // setOffset so inhibit_scroll freezes it; setOffset no longer clamps,
+    // so the centered (negative) offset passes through
     public centerStrip(i: number) {
         const start = this.stripStart(i);
         const size = this.stripSize(i);

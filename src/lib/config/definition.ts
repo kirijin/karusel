@@ -69,7 +69,7 @@ const configDef = [
     {
         name: "focusFitMethod",
         type: "Int",
-        default: 2,
+        default: 0,
     },
     {
         name: "followFocus",

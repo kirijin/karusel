@@ -65,7 +65,7 @@ tests.register("karusel minimize centers the auto-focused window", 1, () => {
     }
     const desk = getDesktop();
     world.do(() => {}); // arrange: the spawned column is centered, clamped at the tape end
-    Assert.equal(Math.round(desk.tape.offset), 752, { message: "spawn: focused column centered, clamped at the tape end" });
+    Assert.equal(Math.round(desk.tape.offset), 886, { message: "spawn: the focused column is centered on the screen" });
 
     // minimize the focused window: its column closes, KWin auto-focuses the neighbor
     c3.minimized = true;
@@ -73,7 +73,7 @@ tests.register("karusel minimize centers the auto-focused window", 1, () => {
     world.do(() => {});
 
     // the auto-focused column is centered (clamped at the tape end), not left half-visible
-    Assert.equal(Math.round(desk.tape.offset), 242, { message: "the auto-focused column is centered after the minimize" });
+    Assert.equal(Math.round(desk.tape.offset), 376, { message: "the auto-focused column is centered after the minimize" });
     Assert.assert(desk.tape.isStripVisible(desk.grid.tape.index(cm.findTiledWindow(c2)!.column), true),
         { message: "the auto-focused column is fully in view" });
 });

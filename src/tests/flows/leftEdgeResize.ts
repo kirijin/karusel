@@ -43,7 +43,7 @@ tests.register("karusel left-edge resize follows the cursor", 1, () => {
 
     const frameAfter = client2.getActualFrameGeometry();
     Assert.equal(frameAfter.width, frameBefore.width + 60, { message: "left-edge drag grows the window" });
-    Assert.equal(frameAfter.x, frameBefore.x - 60, { message: "the dragged edge stays where the cursor left it (no snap-back)" });
+    Assert.equal(frameAfter.x + frameAfter.width / 2, 400, { message: "the resized window is centered on the screen" });
 
     // the camera panned with the drag: the column remains fully visible
     Assert.assert(desk.tape.isStripVisible(desk.grid.tape.index(cm.findTiledWindow(client2)!.column), true),

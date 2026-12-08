@@ -47,31 +47,27 @@ tests.register("Tape", 1, () => {
         Assert.equal(tape.maxExtent(), 392);
     }
 
-    // setOffset clamps to [0, ∞)
+    // setOffset assigns verbatim: centered content needs negative offsets
+    // (the desktop shows around a centered column), scroll stays free
     {
         const { tape } = makeTape();
         tape.setOffset(-100);
-        Assert.equal(tape.offset, 0, { message: "negative offset clamps to 0" });
+        Assert.equal(tape.offset, -100, { message: "negative offset preserved (centered content)" });
         tape.setOffset(1000);
         Assert.equal(tape.offset, 1000);
     }
 
-    // camera policy: content that fits is centered (negative offset), an
-    // overflow resets a negative offset to 0 (fit method != center)
+    // camera policy: content that fits is centered (negative offset);
+    // overflowing content keeps the offset as set - the focused column is
+    // centered by its own path (focus/resize), scroll moves freely
     {
         const { tape } = makeTape();
         // 784 < 800: centered
         Assert.equal(tape.cameraOffset(), -8, { message: "fitting content centered at (maxExtent-usable)/2" });
-        // overflow + negative offset -> reset to 0
+        // overflow: the offset is authoritative
         const { tape: tape3 } = makeTape({ widths: [0.49, 0.49, 0.49] });
         tape3.offset = -100;
-        tape3.cameraOffset();
-        Assert.equal(tape3.offset, 0, { message: "overflowing negative offset resets to 0" });
-        // center fit method keeps the negative offset
-        const { tape: tapeCenter } = makeTape({ widths: [0.49, 0.49, 0.49], fitMethod: 0 });
-        tapeCenter.offset = -100;
-        tapeCenter.cameraOffset();
-        Assert.equal(tapeCenter.offset, -100, { message: "center fit method keeps negative offsets" });
+        Assert.equal(tape3.cameraOffset(), -100, { message: "overflow keeps the offset (focus/resize center it)" });
     }
 
     // fitStrip: minimal movement so the strip is fully in the viewport
