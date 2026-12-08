@@ -147,11 +147,11 @@ tree restructures, barring `smart_resizing`).
 
 ## Cross-mode invariants (all three phases)
 
-- `noBorder`/undecoration: tiled windows undecorated in every mode;
-  floating windows decorated (Omarchy: tiled bare, floated hyprbar).
-- `gaps_in 5` everywhere; no outer margins (scrolling adds none;
-  dwindle uses Hyprland's `gaps_out 10` — KWin equivalent: per-desktop
-  outer margins 10 in dwindle mode only, restored to 0 when leaving).
+- decorations: tiled windows keep their decorations in every mode
+  (undecoration removed in 0.1.4).
+- `gaps_in 5` between windows; outer spacing 8px top/bottom, 16px
+  left/right (tiling-area margins; dwindle adds `gaps_in` at the
+  horizontal screen edges only, matching the tape's inset).
 - window rules, docks, transients, desktops/activities handling stay in
   the shared world layer; only the geometry engine is per-mode.
 - Tests: each mode gets pure math units + one integration flow test;

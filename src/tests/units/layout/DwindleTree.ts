@@ -149,14 +149,16 @@ tests.register("DwindleTree", 1, () => {
         Assert.equal(tree.neighbor(1, "left"), null, { message: "no neighbor left of the first" });
     }
 
-    // windowRectOf applies gaps_out at the area edges and gaps_in elsewhere
+    // windowRectOf applies per-side outer insets at the area edges and
+    // gaps_in elsewhere
     {
         const tree = makeTree();
         tree.add(1);
         tree.recalc(area);
         tree.add(2, 1);
         tree.recalc(area);
-        assertRect(tree.windowRectOf(1, area, 5, 10), { x: 10, y: 10, width: 480 - 15, height: 600 - 20 }, { message: "edge+gaps" });
-        assertRect(tree.windowRectOf(2, area, 5, 10), { x: 480 + 5, y: 10, width: 320 - 15, height: 600 - 20 }, { message: "window 2 gaps" });
+        const outer = { left: 10, right: 10, top: 10, bottom: 10 };
+        assertRect(tree.windowRectOf(1, area, 5, outer), { x: 10, y: 10, width: 480 - 15, height: 600 - 20 }, { message: "edge+gaps" });
+        assertRect(tree.windowRectOf(2, area, 5, outer), { x: 480 + 5, y: 10, width: 320 - 15, height: 600 - 20 }, { message: "window 2 gaps" });
     }
 });

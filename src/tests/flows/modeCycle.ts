@@ -36,17 +36,19 @@ tests.register("karusel mode cycle", 1, () => {
     Assert.equal(stateOf(client1), "Dwindled");
     Assert.equal(stateOf(client2), "Dwindled");
     world.do(() => {}); // arrange
-    // hand-computed Hyprland geometry: w1 480x600 (ratio 1.2), w2 top half of
-    // the 320-wide column, w3 its bottom half; gaps 10 at edges, 5 inside
+    // hand-computed Hyprland geometry on the 778x584 tiling area (800x600
+    // clientArea minus the 8/8/11/11 margins): w1 466.8 wide (ratio 1.2), w2
+    // the top half of the 311.2-wide column, w3 its bottom half; gaps_in 5
+    // between windows, outer insets 5 at the horizontal screen edges only
     const frame1 = client1.getActualFrameGeometry();
     const frame2 = client2.getActualFrameGeometry();
     const frame3 = client3.getActualFrameGeometry();
-    Assert.equal(frame1.width, 480 - 10 - 5, { message: "dwindle gaps_out at the left edge, gaps_in inside" });
-    Assert.equal(frame1.height, 600 - 20);
-    Assert.equal(frame2.width, 320 - 5 - 10);
-    Assert.equal(frame2.height, 360 - 10 - 5);
-    Assert.equal(frame3.width, 320 - 5 - 10);
-    Assert.equal(frame3.height, 240 - 5 - 10);
+    Assert.equal(frame1.width, Math.round(778 / 2 * 1.2) - 10, { message: "dwindle: outer inset at the left edge, gaps_in inside" });
+    Assert.equal(frame1.height, 584);
+    Assert.equal(frame2.width, Math.round(778 - 778 / 2 * 1.2) - 10);
+    Assert.equal(frame2.height, Math.round(584 / 2 * 1.2) - 5);
+    Assert.equal(frame3.width, Math.round(778 - 778 / 2 * 1.2) - 10);
+    Assert.equal(frame3.height, Math.round(584 - 584 / 2 * 1.2) - 5);
 
     // focus up in dwindle: geometric neighbor (w2 is the top half)
     Assert.assert(workspaceMock.activeWindow === client3);

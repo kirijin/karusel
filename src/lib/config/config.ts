@@ -14,7 +14,6 @@ interface Config {
     gestureScroll: boolean;
     gestureScrollInvert: boolean;
     gestureScrollStep: number;
-    undecorate: boolean;
     offScreenOpacity: number;
     untileOnDrag: boolean;
     tiledKeepBelow: boolean;

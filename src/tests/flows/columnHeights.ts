@@ -8,6 +8,12 @@ tests.register("karusel column heights", 1, () => {
     const [client1, client2] = workspaceMock.createClients(2);
     Assert.assert(workspaceMock.activeWindow === client2);
 
+    function getDesktop() {
+        let desktop: Desktop | undefined;
+        world.do((cm, dm) => desktop = dm.getCurrentDesktop());
+        return desktop!;
+    }
+
     // move client2 into client1's column with the pointer at client1's center
     const frame1 = client1.getActualFrameGeometry();
     workspaceMock.cursorPos = new MockQmlPoint(
@@ -27,12 +33,13 @@ tests.register("karusel column heights", 1, () => {
     Assert.equal(column.getTargetSize(window2), 0.5);
 
     // grow client1's height by dragging its bottom edge: the neighbor shrinks
+    const usableHeight = getDesktop().tilingArea.height;
     workspaceMock.resizeWindow(client1, true, false, false, new MockQmlSize(0, 100));
     world.do(() => {});
     const height1 = client1.getActualFrameGeometry().height;
     const height2 = client2.getActualFrameGeometry().height;
-    Assert.equal(height1, Math.round(600 * (0.5 + 100 / 600)) - 5, { message: "top window grew by the drag" });
-    Assert.equal(height2, Math.round(600 * (0.5 - 100 / 600)) - 5, { message: "bottom window shrank by the drag" });
+    Assert.equal(height1, Math.round(usableHeight * (0.5 + 100 / usableHeight)) - 5, { message: "top window grew by the drag" });
+    Assert.equal(height2, Math.round(usableHeight * (0.5 - 100 / usableHeight)) - 5, { message: "bottom window shrank by the drag" });
 
     // move client2 up: the window order changes, the per-slot sizes stay
     // (Hyprland swaps only targetDatas), so client2 inherits the top slot's

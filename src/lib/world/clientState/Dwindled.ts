@@ -1,7 +1,6 @@
 namespace ClientState {
     // A window in the dwindle layout: it lives in the desktop's DwindleTree,
-    // is undecorated like every tiled window, and skips arranging while
-    // minimized/maximized/fullscreen.
+    // and skips arranging while minimized/maximized/fullscreen.
     export class Dwindled implements State {
         private readonly client: ClientWrapper;
         private readonly desktop: Desktop;
@@ -10,12 +9,11 @@ namespace ClientState {
         private focusedState: Window.State;
         private skipArrange: boolean;
         private static readonly maxExternalFrameGeometryChangedIntervalMs = 1000;
-        private static readonly gapsOut = 10; // omarchy general:gaps_out
 
         constructor(world: World, client: ClientWrapper, desktop: Desktop, openingOn?: ClientWrapper) {
             this.client = client;
             this.desktop = desktop;
-            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher, noBorder: client.kwinClient.noBorder };
+            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher };
             Dwindled.prepareClientForTiling(client, desktop.grid.config);
 
             this.focusedState = {
@@ -313,9 +311,6 @@ namespace ClientState {
             if (config.skipSwitcher) {
                 client.kwinClient.skipSwitcher = true;
             }
-            if (config.undecorate) {
-                client.kwinClient.noBorder = true;
-            }
             if (config.tiledKeepBelow) {
                 client.kwinClient.keepBelow = true;
             }
@@ -329,9 +324,6 @@ namespace ClientState {
         private static restoreClientAfterTiling(client: ClientWrapper, config: LayoutConfig, defaultState: Dwindled.WindowState, screenSize: QmlRect) {
             if (config.skipSwitcher) {
                 client.kwinClient.skipSwitcher = defaultState.skipSwitcher;
-            }
-            if (config.undecorate) {
-                client.kwinClient.noBorder = defaultState.noBorder;
             }
             if (config.tiledKeepBelow) {
                 client.kwinClient.keepBelow = false;
@@ -347,7 +339,6 @@ namespace ClientState {
     namespace Dwindled {
         export interface WindowState {
             skipSwitcher: boolean;
-            noBorder: boolean;
         }
     }
 }

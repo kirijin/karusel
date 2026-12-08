@@ -6,7 +6,7 @@ namespace ClientState {
         private static readonly maxExternalFrameGeometryChangedIntervalMs = 1000;
 
         constructor(world: World, client: ClientWrapper, grid: Grid) {
-            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher, noBorder: client.kwinClient.noBorder };
+            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher };
             Tiled.prepareClientForTiling(client, grid.config);
 
             // Hyprland newTarget: a window joining the tape gets its own
@@ -264,12 +264,6 @@ namespace ClientState {
                 client.kwinClient.skipSwitcher = true;
             }
 
-            if (config.undecorate) {
-                // karusel undecorates every window in the tape - qt, kde, gtk
-                // (server-side decorations) and everything else
-                client.kwinClient.noBorder = true;
-            }
-
             if (client.kwinClient.fullScreen) {
                 // fullscreen windows have no keep-below
             } else {
@@ -289,11 +283,6 @@ namespace ClientState {
             if (config.skipSwitcher) {
                 client.kwinClient.skipSwitcher = defaultState.skipSwitcher;
             }
-            if (config.undecorate) {
-                // a floating window gets its decorations back so it can be
-                // moved and resized by its titlebar, like Hyprland's hyprbars
-                client.kwinClient.noBorder = defaultState.noBorder;
-            }
             if (config.tiledKeepBelow) {
                 client.kwinClient.keepBelow = false;
             }
@@ -311,7 +300,6 @@ namespace ClientState {
     namespace Tiled {
         export interface WindowState {
             skipSwitcher: boolean;
-            noBorder: boolean;
         }
     }
 }

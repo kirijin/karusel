@@ -122,11 +122,6 @@ const configDef = [
         default: 1920,
     },
     {
-        name: "undecorate",
-        type: "Bool",
-        default: true,
-    },
-    {
         name: "offScreenOpacity",
         type: "UInt",
         default: 100,
@@ -139,7 +134,7 @@ const configDef = [
     {
         name: "tiledKeepBelow",
         type: "Bool",
-        default: true,
+        default: false,
     },
     {
         name: "skipSwitcher",

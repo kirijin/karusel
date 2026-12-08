@@ -78,8 +78,8 @@ lands second in the split).
 - closing a window collapses its pane onto the sibling
 - focus arrows navigate geometrically; `Meta+Shift+arrows` swap the
   window with its neighbor
-- gaps: Omarchy's `gaps_out` 10 at the workspace edges, `gaps_in` 5
-  between windows
+- gaps: 8px top/bottom, 16px left/right at the screen edges;
+  `gaps_in` 5 between windows
 
 ### Floating
 
@@ -184,8 +184,8 @@ Requires QtQuick 6.0, org.kde.kwin 3.0, org.kde.notification 1.0.
 
 Behavior port complete across all three Omarchy workspace modes:
 scrolling (tape: spawn, focus+tape, gestures, colresize,
-expel/consume/promote, swapcol, all fit variants, snap, inhibit,
-undecoration), dwindle (tree, togglesplit, split ratio, swap, gaps)
+expel/consume/promote, swapcol, all fit variants, snap, inhibit),
+dwindle (tree, togglesplit, split ratio, swap, gaps)
 and floating (in-place/cascade placement, open-rule floats), cycling
 per workspace with Meta+Shift+L. Live Plasma validation still pending — see
 the limitations below.

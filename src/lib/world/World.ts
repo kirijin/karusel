@@ -50,7 +50,6 @@ class World {
             focusFitMethod: config.focusFitMethod,
             followMinVisible: config.followMinVisible,
             fullscreenOnOneColumn: config.fullscreenOnOneColumn,
-            undecorate: config.undecorate,
             offScreenOpacity: config.offScreenOpacity / 100.0,
             untileOnDrag: config.untileOnDrag,
             tiledKeepBelow: config.tiledKeepBelow,
@@ -63,10 +62,13 @@ class World {
         this.desktopManager = new DesktopManager(
             this.pinManager,
             {
-                marginTop: 0,
-                marginBottom: 0,
-                marginLeft: 0,
-                marginRight: 0,
+                // user spec: 8px top/bottom, 16px left/right window-to-edge.
+                // Horizontal margins are 16 - gapsIn because every column
+                // window is inset by gapsIn on both sides (Column.arrange)
+                marginTop: 8,
+                marginBottom: 8,
+                marginLeft: 11,
+                marginRight: 11,
                 gestureScroll: config.gestureScroll,
                 gestureScrollInvert: config.gestureScrollInvert,
                 gestureScrollStep: config.gestureScrollStep,

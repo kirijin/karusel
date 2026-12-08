@@ -44,23 +44,23 @@ tests.register("karusel tape integration", 1, () => {
     const column3 = columnOf(client3);
     Assert.assert(column1 !== null && column2 !== null && column3 !== null);
 
-    // every tiled window is undecorated by default
-    Assert.assert(client1.noBorder, { message: "tiled windows are undecorated (noBorder)" });
-    Assert.assert(client2.noBorder);
-    Assert.assert(client3.noBorder);
+    // tiled windows keep their decorations (no noBorder stripping)
+    Assert.assert(!client1.noBorder, { message: "tiled windows keep decorations" });
 
     // spawn order: client1 < client2 < client3 on the tape
     Assert.assert(column1!.isToTheLeftOf(column2!), { message: "columns keep spawn order" });
     Assert.assert(column2!.isToTheLeftOf(column3!));
 
-    // Omarchy defaults: column_width 0.49 -> ~392px of 800, minus the 5px
-    // gaps-in on both sides
+    // Omarchy defaults: column_width 0.49 of the 778-wide tiling area
+    // (800 clientArea minus the 8/8/11/11 margins), minus the 5px gaps-in
+    // on both sides
     const desk = getDesktop();
     world.do(() => {}); // arrange
+    const tilingWidth = desk.tilingArea.width;
     const frame1 = client1.getActualFrameGeometry();
     const frame2 = client2.getActualFrameGeometry();
-    Assert.equal(frame1.width, Math.round(800 * 0.49) - 2 * config.gapsIn, { message: "column window width = fraction - 2*gapsIn" });
-    Assert.equal(frame1.height, 600, { message: "single window fills the column height (no top/bottom gaps at the edges)" });
+    Assert.equal(frame1.width, Math.round(tilingWidth * 0.49) - 2 * config.gapsIn, { message: "column window width = fraction - 2*gapsIn" });
+    Assert.equal(frame1.height, desk.tilingArea.height, { message: "single window fills the column height (no top/bottom gaps at the edges)" });
     Assert.equal(frame2.width, frame1.width);
 
     // focus right from the last column wraps to the first (wrap_focus) and the
@@ -96,5 +96,5 @@ tests.register("karusel tape integration", 1, () => {
     Assert.equal(grid.getColumnCount(), 1);
     world.do(() => {}); // arrange
     const loneFrame = client1.getActualFrameGeometry();
-    Assert.equal(loneFrame.width, 800 - 2 * config.gapsIn, { message: "single column spans the full width" });
+    Assert.equal(loneFrame.width, desk.tilingArea.width - 2 * config.gapsIn, { message: "single column spans the full width" });
 });

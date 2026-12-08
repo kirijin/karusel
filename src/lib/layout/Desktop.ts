@@ -240,7 +240,7 @@ class Desktop {
         const gapsIn = this.grid.config.gapsInnerHorizontal;
         this.dwindleTree.recalc(roundQtRect(this.tilingArea));
         for (const client of this.dwindleTree.order()) {
-            const rect = this.dwindleTree.windowRectOf(client, roundQtRect(this.tilingArea), gapsIn, 10);
+            const rect = this.dwindleTree.windowRectOf(client, roundQtRect(this.tilingArea), gapsIn, { left: gapsIn, right: gapsIn, top: 0, bottom: 0 });
             if (rect === null) {
                 continue;
             }

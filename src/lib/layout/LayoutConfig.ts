@@ -7,7 +7,6 @@ interface LayoutConfig {
     followMinVisible: number;
     fullscreenOnOneColumn: boolean;
     // KWin integration
-    undecorate: boolean;
     offScreenOpacity: number;
     untileOnDrag: boolean;
     tiledKeepBelow: boolean;

@@ -381,18 +381,19 @@ class DwindleTree<T> {
         return best;
     }
 
-    // Per-window insets: Hyprland's dwindle applies gaps_out at the workspace
-    // edges and gaps_in everywhere else (each adjacent window contributes its
-    // side, so neighboring windows end up gaps_in apart on both sides)
-    public windowRectOf(target: T, area: DwindleBox, gapsIn: number, gapsOut: number) {
+    // Per-window insets: the tiling-area margins carry the outer spacing, so
+    // only the horizontal screen edges get an extra outer inset (matching the
+    // tape, where every column window is inset by gapsIn on both sides);
+    // vertical edges get none (the margins are the full 8px there)
+    public windowRectOf(target: T, area: DwindleBox, gapsIn: number, outer: { left: number, right: number, top: number, bottom: number }) {
         const box = this.boxes.get(target);
         if (box === undefined) {
             return null;
         }
-        const left = box.x === area.x ? gapsOut : gapsIn;
-        const right = box.x + box.width === area.x + area.width ? gapsOut : gapsIn;
-        const top = box.y === area.y ? gapsOut : gapsIn;
-        const bottom = box.y + box.height === area.y + area.height ? gapsOut : gapsIn;
+        const left = box.x === area.x ? outer.left : gapsIn;
+        const right = box.x + box.width === area.x + area.width ? outer.right : gapsIn;
+        const top = box.y === area.y ? outer.top : gapsIn;
+        const bottom = box.y + box.height === area.y + area.height ? outer.bottom : gapsIn;
         return {
             x: Math.round(box.x + left),
             y: Math.round(box.y + top),

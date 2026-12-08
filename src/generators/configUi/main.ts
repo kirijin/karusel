@@ -59,8 +59,8 @@ split orientation, Meta+Ctrl+plus / Meta+Ctrl+minus move the split
 boundary.</li>
 <li><b>Floating:</b> Meta+Space toggles a window floating; on a floating
 workspace new windows open centered, cascaded.</li>
-<li><b>Look:</b> tiled windows are undecorated (Qt, GTK, everything);
-floating windows get title bars back.</li>
+<li><b>Look:</b> tiled windows keep their decorations; floating windows and
+tiled windows look and move the same way.</li>
 </ul>
 </body></html>`;
 }
