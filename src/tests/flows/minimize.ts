@@ -77,3 +77,37 @@ tests.register("karusel minimize centers the auto-focused window", 1, () => {
     Assert.assert(desk.tape.isStripVisible(desk.grid.tape.index(cm.findTiledWindow(c2)!.column), true),
         { message: "the auto-focused column is fully in view" });
 });
+
+tests.register("karusel close centers the auto-focused window", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+
+    const [c1, c2, c3] = workspaceMock.createClientsWithWidths(500, 500, 500);
+    Assert.assert(workspaceMock.activeWindow === c3);
+
+    function getDesktop() {
+        let desktop: Desktop | undefined;
+        world.do((a, b) => desktop = b.getCurrentDesktop());
+        return desktop!;
+    }
+    const desk = getDesktop();
+    const cm = getClientManager(world);
+
+    world.do(() => {}); // arrange: c3 centered at the tape end
+    const stripStartC3 = desk.tape.stripStart(desk.tape.index(cm.findTiledWindow(c3)!.column));
+    const widthC3 = cm.findTiledWindow(c3)!.column.widthFraction * desk.tape.usableWidth();
+    Assert.equal(Math.round(desk.tape.offset), Math.round(stripStartC3 - (desk.tape.usableWidth() - widthC3) / 2), { message: "spawn: c3 centered at the tape end" });
+
+    // close the focused window: KWin auto-focuses c2
+    workspaceMock.removeWindow(c3);
+    workspaceMock.activeWindow = c2;
+    world.do(() => {});
+
+    const window2 = cm.findTiledWindow(c2)!;
+    const stripStart = desk.tape.stripStart(desk.tape.index(window2.column));
+    const width2 = window2.column.widthFraction * desk.tape.usableWidth();
+    const expected = Math.round(stripStart - (desk.tape.usableWidth() - width2) / 2);
+    Assert.equal(Math.round(desk.tape.offset), expected, { message: "close: auto-focused neighbor c2 centered" });
+    Assert.assert(desk.tape.isStripVisible(desk.grid.tape.index(window2.column), true),
+        { message: "auto-focused column fully in view" });
+});

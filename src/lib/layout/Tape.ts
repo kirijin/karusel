@@ -102,19 +102,11 @@ class Tape {
         return total;
     }
 
-    // calculateCameraOffset: content that fits the viewport is centered
-    // (negative offset). Overflowing content keeps the offset as set: the
-    // focused column is centered by its own path (focus/resize)
-    public cameraOffset(maxExtent = this.maxExtent()) {
-        const usablePrimary = this.usableWidth();
-
-        if (maxExtent < usablePrimary) {
-            // content fits: center it on the screen
-            this.offset = (maxExtent - usablePrimary) / 2.0;
-        }
-        // content overflows: the offset is authoritative - focus/resize center
-        // the focused column on the screen (niri), scroll actions move freely
-
+    // cameraOffset: the offset is authoritative - focus/resize center the
+    // focused column on the screen (niri), scroll actions move it freely.
+    // Content that fits is centered by centerStrip when focus lands; this
+    // getter must not overwrite that with whole-tape centering.
+    public cameraOffset() {
         return this.offset;
     }
 

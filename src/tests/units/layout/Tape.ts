@@ -57,13 +57,13 @@ tests.register("Tape", 1, () => {
         Assert.equal(tape.offset, 1000);
     }
 
-    // camera policy: content that fits is centered (negative offset);
-    // overflowing content keeps the offset as set - the focused column is
-    // centered by its own path (focus/resize), scroll moves freely
+    // cameraOffset is a pure getter: fresh tape starts at 0, content that
+    // fits is centered when focus lands via centerStrip
     {
         const { tape } = makeTape();
-        // 784 < 800: centered
-        Assert.equal(tape.cameraOffset(), -8, { message: "fitting content centered at (maxExtent-usable)/2" });
+        Assert.equal(tape.cameraOffset(), 0, { message: "fresh tape offset is zero" });
+        tape.centerStrip(0);
+        Assert.equal(tape.offset, -204, { message: "centerStrip centers fitting content" });
         // overflow: the offset is authoritative
         const { tape: tape3 } = makeTape({ widths: [0.49, 0.49, 0.49] });
         tape3.offset = -100;

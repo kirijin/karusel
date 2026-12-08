@@ -65,6 +65,12 @@ class ClientManager {
         if (kwinClient !== this.lastFocusedClient) {
             passFocus = FocusPassing.Type.None;
         }
+        const state = client.stateManager.getState();
+        if (state instanceof ClientState.Tiled) {
+            // closing a tiled window: KWin auto-focuses another window next;
+            // mark that activation hard so the camera centers it (niri)
+            this.world.setPendingFocusMode("hard");
+        }
         client.destroy(passFocus);
         this.clientMap.delete(kwinClient);
     }

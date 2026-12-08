@@ -151,7 +151,7 @@ class Grid {
         // one camera pass for the whole tape; only strips that are visible now,
         // were visible at their last placement (so they leave the screen), or
         // changed content are written. Offscreen columns catch up on scroll.
-        let x = -this.tape.cameraOffset(total);
+        let x = -this.tape.cameraOffset();
         for (const column of this.columns.iterator()) {
             const width = column.widthFraction * usableWidth;
             if (column.shouldArrange(x, width, usableWidth)) {
