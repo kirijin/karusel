@@ -94,6 +94,7 @@ namespace ClientState {
                 }
 
                 if (kwinClient.resize) {
+                    console.warn("KaruselTrace: resize started, resize=" + kwinClient.resize + " frameW=" + window.client.kwinClient.frameGeometry.width.round());
                     resizing = true;
                     window.column.grid.onUserResizeStarted();
                 }
@@ -111,6 +112,7 @@ namespace ClientState {
                     });
                 }
                 if (resizing) {
+                    console.warn("KaruselTrace: resize finished, frameW=" + window.client.kwinClient.frameGeometry.width.round() + " fraction=" + Math.round(window.column.widthFraction * 1000) / 1000);
                     resizing = false;
                     window.column.grid.onUserResizeFinished();
                 }
@@ -149,6 +151,7 @@ namespace ClientState {
                             // changes before the started handler captured the
                             // drag - the resize path is stateless, so just
                             // enter it here
+                            console.warn("KaruselTrace: geometry event entered resize path (self-heal), frameW=" + newGeometry.width);
                             resizing = true;
                             window.column.grid.onUserResizeStarted();
                         }

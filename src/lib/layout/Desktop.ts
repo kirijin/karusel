@@ -90,8 +90,9 @@ class Desktop {
 
         if (mode === "soft") {
             const minVisible = clamp(this.layoutConfig.followMinVisible, 0, 1);
-            if (minVisible > 0 && this.tape.visibleFraction(index) < minVisible) {
-                // too little of the column is visible, leave the tape alone
+            if (minVisible > 0 && this.tape.visibleFraction(index) >= minVisible) {
+                // the column is already sufficiently visible - leave the tape
+                // alone; below follow_min_visible the tape follows focus
                 return;
             }
         }
@@ -103,7 +104,9 @@ class Desktop {
             return;
         }
 
+        const offsetBefore = Math.round(this.tape.offset);
         this.tape.centerOrFitStrip(index);
+        console.warn("KaruselTrace: scroll mode=" + mode + " index=" + index + " offset " + offsetBefore + " -> " + Math.round(this.tape.offset));
         this.onLayoutChanged();
     }
 
