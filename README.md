@@ -149,13 +149,15 @@ Unassigned (implemented, bind in System Settings > Shortcuts > KWin):
 
 ## Config
 
-Design: Omarchy behavioral defaults, locked. The script deliberately
-registers no System Settings config module, so the KWin Scripts chooser
-shows no Configure button and the behavior cannot drift from the
-Hyprland/Omarchy contract.
+The Configure button in the KWin Scripts chooser opens a reference page:
+every shortcut and the usage notes for the three workspace modes. There is
+deliberately nothing to configure — Omarchy behavioral defaults are locked
+so the script cannot drift from the Hyprland/Omarchy contract. The page is
+generated from the same keybinding table the script registers
+(`src/lib/keyBindings/definition.ts`).
 
-Everything is still tunable directly in kwinrc under the script's own
-group (restart the script or log out afterwards):
+Power users can still tune kwinrc directly under the script's own group
+(restart the script or log out afterwards):
 
 ```sh
 kwriteconfig6 --file kwinrc --group Script-karusel --key columnWidth 0.49

@@ -4,8 +4,9 @@ VERSION = $(shell grep '"Version":' ./package/metadata.json | grep -o '[0-9\.]*'
 
 build: lint test
 	pnpm exec tsc -p ./src/main --outFile ./package/contents/code/main.js
-	mkdir -p ./package/contents/config
+	mkdir -p ./package/contents/config ./package/contents/ui
 	./run-ts.sh ./src/generators/config > ./package/contents/config/main.xml
+	./run-ts.sh ./src/generators/configUi > ./package/contents/ui/config.ui
 
 npm-install:
 	pnpm install --ignore-scripts
