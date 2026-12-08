@@ -25,7 +25,6 @@ class MockKwinClient {
     private _maximizedHorizontally = false;
     private _fullScreen = false;
     public activities: string[] = [];
-    public skipSwitcher = false;
     public keepAbove = false;
     public keepBelow = false;
     private _minimized = false;

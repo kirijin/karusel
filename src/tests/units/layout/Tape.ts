@@ -3,8 +3,7 @@
 // numbers derived from the Hyprland source.
 tests.register("Tape", 1, () => {
     interface Opts {
-        fsonc?: boolean;
-        fitMethod?: number;
+            fitMethod?: number;
         widths?: number[];
         usableWidth?: number;
         isScrollInhibited?: () => boolean;
@@ -19,7 +18,6 @@ tests.register("Tape", 1, () => {
                 {
                     usableWidth: () => usableWidth,
                     usableHeight: () => 600,
-                    fullscreenOnOneColumn: opts.fsonc ?? true,
                     focusFitMethod: opts.fitMethod ?? 1,
                     isScrollInhibited: opts.isScrollInhibited,
                 },
@@ -42,11 +40,11 @@ tests.register("Tape", 1, () => {
         Assert.equal(tape.maxExtent(), 784);
     }
 
-    // fullscreen_on_one_column: a lone column spans the usable width
+    // a lone column keeps its fraction width (fullscreen_on_one_column is gone)
     {
         const { tape } = makeTape({ widths: [0.49] });
-        Assert.equal(tape.stripSize(0), 800, { message: "single column spans the screen" });
-        Assert.equal(tape.maxExtent(), 800);
+        Assert.equal(tape.stripSize(0), 392, { message: "lone column keeps its fraction width (no horizontal maximize)" });
+        Assert.equal(tape.maxExtent(), 392);
     }
 
     // setOffset clamps to [0, ∞)

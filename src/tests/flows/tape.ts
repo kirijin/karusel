@@ -7,7 +7,6 @@ tests.register("karusel tape integration", 1, () => {
     const { qtMock, workspaceMock, world } = init(config);
     Assert.equal(config.columnWidth, 0.49);
     Assert.equal(config.gapsIn, 5);
-    Assert.assert(!config.fullscreenOnOneColumn, { message: "fullscreen_on_one_column is off: no horizontal maximize" });
     Assert.assert(config.wrapFocus);
     Assert.equal(config.focusFitMethod, 1);
 

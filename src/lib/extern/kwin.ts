@@ -78,7 +78,6 @@ interface KwinClient {
 
     fullScreen: boolean;
     activities: string[]; // empty array means all activities
-    skipSwitcher: boolean;
     keepAbove: boolean;
     keepBelow: boolean;
     minimized: boolean;

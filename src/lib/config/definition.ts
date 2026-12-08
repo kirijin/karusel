@@ -97,11 +97,6 @@ const configDef = [
         default: "0.333, 0.5, 0.667, 1.0",
     },
     {
-        name: "fullscreenOnOneColumn",
-        type: "Bool",
-        default: false,
-    },
-    {
         name: "gapsIn",
         type: "UInt",
         default: 5,
@@ -120,31 +115,6 @@ const configDef = [
         name: "gestureScrollStep",
         type: "UInt",
         default: 1920,
-    },
-    {
-        name: "offScreenOpacity",
-        type: "UInt",
-        default: 100,
-    },
-    {
-        name: "untileOnDrag",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "tiledKeepBelow",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "skipSwitcher",
-        type: "Bool",
-        default: false,
-    },
-    {
-        name: "reMaximize",
-        type: "Bool",
-        default: false,
     },
     {
         name: "windowRules",

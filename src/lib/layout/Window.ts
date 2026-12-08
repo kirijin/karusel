@@ -51,25 +51,7 @@ class Window {
             return;
         }
 
-        let maximized = false;
-        if (this.column.grid.config.reMaximize && this.isFocused()) {
-            // do this here rather than in `onFocused` to ensure it happens after placement
-            // (otherwise placement may not happen at all)
-            if (this.focusedState.maximizedMode !== MaximizedMode.Unmaximized) {
-                this.client.setMaximize(
-                    this.focusedState.maximizedMode === MaximizedMode.Horizontally || this.focusedState.maximizedMode === MaximizedMode.Maximized,
-                    this.focusedState.maximizedMode === MaximizedMode.Vertically || this.focusedState.maximizedMode === MaximizedMode.Maximized,
-                );
-                maximized = true;
-            }
-            if (this.focusedState.fullScreen) {
-                this.client.setFullScreen(true);
-                maximized = true;
-            }
-        }
-        if (!maximized) {
-            this.client.place(x, y, width, height);
-        }
+        this.client.place(x, y, width, height);
     }
 
     public focus() {
@@ -86,14 +68,6 @@ class Window {
     }
 
     public onFocused() {
-        if (this.column.grid.config.reMaximize && (
-            this.focusedState.maximizedMode !== MaximizedMode.Unmaximized ||
-            this.focusedState.fullScreen
-        )) {
-            // We need to maximize/fullscreen this window, but we can't do it here.
-            // We need to do it in `arrange` to ensure it happens after placement.
-            this.column.grid.desktop.forceArrange();
-        }
         this.column.onWindowFocused(this);
     }
 
@@ -112,9 +86,6 @@ class Window {
     public onMaximizedChanged(maximizedMode: MaximizedMode) {
         const maximized = maximizedMode !== MaximizedMode.Unmaximized;
         this.skipArrange = maximized;
-        if (this.column.grid.config.tiledKeepBelow) {
-            this.client.kwinClient.keepBelow = !maximized;
-        }
         if (this.isFocused()) {
             this.focusedState.maximizedMode = maximizedMode;
         }
@@ -123,9 +94,6 @@ class Window {
 
     public onFullScreenChanged(fullScreen: boolean) {
         this.skipArrange = fullScreen;
-        if (this.column.grid.config.tiledKeepBelow) {
-            this.client.kwinClient.keepBelow = !fullScreen;
-        }
         if (this.isFocused()) {
             this.focusedState.fullScreen = fullScreen;
         }

@@ -1,12 +1,10 @@
 namespace ClientState {
     export class Tiled implements State {
         public readonly window: Window;
-        private readonly defaultState: Tiled.WindowState;
         private readonly signalManager: SignalManager;
         private static readonly maxExternalFrameGeometryChangedIntervalMs = 1000;
 
         constructor(world: World, client: ClientWrapper, grid: Grid) {
-            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher };
             Tiled.prepareClientForTiling(client, grid.config);
 
             // Hyprland newTarget: a window joining the tape gets its own
@@ -18,7 +16,7 @@ namespace ClientState {
             const window = new Window(client, column);
 
             this.window = window;
-            this.signalManager = Tiled.initSignalManager(world, window, grid.config);
+            this.signalManager = Tiled.initSignalManager(world, window);
 
             grid.desktop.scrollToColumn(column, "hard");
         }
@@ -31,10 +29,10 @@ namespace ClientState {
             const client = window.client;
             window.destroy(passFocus);
 
-            Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, grid.desktop.clientArea);
+            Tiled.restoreClientAfterTiling(client, grid.desktop.clientArea);
         }
 
-        private static initSignalManager(world: World, window: Window, config: LayoutConfig) {
+        private static initSignalManager(world: World, window: Window) {
             const client = window.client;
             const kwinClient = client.kwinClient;
             const manager = new SignalManager();
@@ -81,18 +79,11 @@ namespace ClientState {
             let resizing = false;
             manager.connect(kwinClient.interactiveMoveResizeStarted, () => {
                 if (kwinClient.move) {
-                    if (config.untileOnDrag) {
-                        world.do((clientManager, desktopManager) => {
-                            clientManager.floatClient(client);
-                        });
-                    } else {
-                        moving = true;
-                    }
+                    moving = true;
                     return;
                 }
 
                 if (kwinClient.resize) {
-                    console.warn("KaruselTrace: resize started, resize=" + kwinClient.resize + " frameW=" + window.client.kwinClient.frameGeometry.width.round());
                     resizing = true;
                     window.column.grid.onUserResizeStarted();
                 }
@@ -110,7 +101,6 @@ namespace ClientState {
                     });
                 }
                 if (resizing) {
-                    console.warn("KaruselTrace: resize finished, frameW=" + window.client.kwinClient.frameGeometry.width.round() + " fraction=" + Math.round(window.column.widthFraction * 1000) / 1000);
                     resizing = false;
                     window.column.grid.onUserResizeFinished();
                 }
@@ -149,7 +139,6 @@ namespace ClientState {
                             // changes before the started handler captured the
                             // drag - the resize path is stateless, so just
                             // enter it here
-                            console.warn("KaruselTrace: geometry event entered resize path (self-heal), frameW=" + newGeometry.width);
                             resizing = true;
                             window.column.grid.onUserResizeStarted();
                         }
@@ -277,19 +266,8 @@ namespace ClientState {
             return Column.clampWidthFraction(width / area);
         }
 
-        private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {
-            if (config.skipSwitcher) {
-                client.kwinClient.skipSwitcher = true;
-            }
-
-            if (client.kwinClient.fullScreen) {
-                // fullscreen windows have no keep-below
-            } else {
-                if (config.tiledKeepBelow) {
-                    client.kwinClient.keepBelow = true;
-                }
-                client.kwinClient.keepAbove = false;
-            }
+        private static prepareClientForTiling(client: ClientWrapper, clientConfig: LayoutConfig) {
+            client.kwinClient.keepAbove = false;
 
             if (client.kwinClient.tile !== null) {
                 client.setMaximize(false, true); // disable quick tile mode
@@ -297,16 +275,7 @@ namespace ClientState {
             client.setMaximize(false, false);
         }
 
-        private static restoreClientAfterTiling(client: ClientWrapper, config: LayoutConfig, defaultState: Tiled.WindowState, screenSize: QmlRect) {
-            if (config.skipSwitcher) {
-                client.kwinClient.skipSwitcher = defaultState.skipSwitcher;
-            }
-            if (config.tiledKeepBelow) {
-                client.kwinClient.keepBelow = false;
-            }
-            if (config.offScreenOpacity < 1.0) {
-                client.kwinClient.opacity = 1.0;
-            }
+        private static restoreClientAfterTiling(client: ClientWrapper, screenSize: QmlRect) {
             client.setFullScreen(false);
             if (client.kwinClient.tile === null) {
                 client.setMaximize(false, false);
@@ -315,9 +284,4 @@ namespace ClientState {
         }
     }
 
-    namespace Tiled {
-        export interface WindowState {
-            skipSwitcher: boolean;
-        }
-    }
 }

@@ -19,7 +19,6 @@ class Grid {
             {
                 usableWidth: () => Math.max(1, this.desktop.tilingArea.width),
                 usableHeight: () => Math.max(1, this.desktop.tilingArea.height),
-                fullscreenOnOneColumn: config.fullscreenOnOneColumn,
                 focusFitMethod: config.focusFitMethod,
                 isScrollInhibited: () => this.desktop.isScrollInhibited,
             },

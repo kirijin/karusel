@@ -78,15 +78,7 @@ class Tape {
         return column === undefined ? 1.0 : column.widthFraction;
     }
 
-    // fullscreen_on_one_column: a lone column spans the whole usable width
-    private singleColumnFullscreen() {
-        return this.config.fullscreenOnOneColumn && this.columnCount() === 1;
-    }
-
     public stripSize(i: number) {
-        if (this.singleColumnFullscreen()) {
-            return this.usableWidth();
-        }
         return this.usableWidth() * this.columnWidthFraction(i);
     }
 
@@ -302,7 +294,6 @@ namespace Tape {
     export interface Config {
         usableWidth(): number;
         usableHeight(): number;
-        fullscreenOnOneColumn: boolean;
         focusFitMethod: number; // 0 center, 1 fit, 2 clamped center
         // true while scrolling is inhibited: every tape motion is frozen
         // (layoutmsg inhibit_scroll); camera centering still applies

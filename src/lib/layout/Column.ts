@@ -268,13 +268,6 @@ class Column {
     }
 
     public arrange(visibleRange: Range, forceOpaque: boolean) {
-        if (this.grid.config.offScreenOpacity < 1.0 && !forceOpaque) {
-            const opacity = Range.contains(visibleRange, this) ? 100 : this.grid.config.offScreenOpacity;
-            for (const window of this.windows.iterator()) {
-                window.client.kwinClient.opacity = opacity;
-            }
-        }
-
         // Hyprland's targetBoxWithGaps: windows are inset by gaps_in on the
         // left and right, and vertically between neighbors (no top inset for
         // the first window, no bottom inset for the last)

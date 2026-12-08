@@ -199,7 +199,6 @@ class ClientManager {
         }
 
         const mode = this.resolveFocusInputMode(kwinClient);
-        console.warn("KaruselTrace: focus mode=" + mode + " col=" + window.column.grid.tape.index(window.column) + " frameW=" + kwinClient.frameGeometry.width.round());
         window.column.grid.desktop.focusInputMode = mode;
         window.onFocused();
     }

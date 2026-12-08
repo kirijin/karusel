@@ -95,7 +95,6 @@ class Desktop {
 
         const offsetBefore = Math.round(this.tape.offset);
         this.tape.centerOrFitStrip(index);
-        console.warn("KaruselTrace: scroll mode=" + mode + " index=" + index + " offset " + offsetBefore + " -> " + Math.round(this.tape.offset));
         this.onLayoutChanged();
     }
 

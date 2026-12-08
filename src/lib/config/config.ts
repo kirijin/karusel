@@ -7,18 +7,12 @@ interface Config {
     wrapFocus: boolean;
     wrapSwapcol: boolean;
     explicitColumnWidths: string;
-    fullscreenOnOneColumn: boolean;
     gapsIn: number;
 
     // KWin integration
     gestureScroll: boolean;
     gestureScrollInvert: boolean;
     gestureScrollStep: number;
-    offScreenOpacity: number;
-    untileOnDrag: boolean;
-    tiledKeepBelow: boolean;
-    skipSwitcher: boolean;
-    reMaximize: boolean;
     windowRules: string;
     tiledDesktops: string;
 }

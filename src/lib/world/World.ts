@@ -44,12 +44,6 @@ class World {
             columnWidth: config.columnWidth,
             focusFitMethod: config.focusFitMethod,
             followMinVisible: config.followMinVisible,
-            fullscreenOnOneColumn: config.fullscreenOnOneColumn,
-            offScreenOpacity: config.offScreenOpacity / 100.0,
-            untileOnDrag: config.untileOnDrag,
-            tiledKeepBelow: config.tiledKeepBelow,
-            skipSwitcher: config.skipSwitcher,
-            reMaximize: config.reMaximize,
         };
 
         // Hyprland's scrolling layout applies no outer gaps (only gaps_in

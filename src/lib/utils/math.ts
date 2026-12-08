@@ -8,20 +8,11 @@ function clamp(value: number, min: number, max: number) {
     return value;
 }
 
-function sum(...list: number[]) {
-    return list.reduce((acc, val) => acc + val);
-}
-
 function rectEquals(a: QmlRect, b: QmlRect) {
     return a.x === b.x &&
         a.y === b.y &&
         a.width === b.width &&
         a.height === b.height;
-}
-
-function pointEquals(a: QmlPoint, b: QmlPoint) {
-    return a.x === b.x &&
-        a.y === b.y;
 }
 
 function rectRight(rect: QmlRect) {
@@ -48,10 +39,3 @@ function roundQtRect(rect: QmlRect) {
     );
 }
 
-function rectRightRound(rect: QmlRect) {
-    return rect.x.round() + rect.width.round();
-}
-
-function rectBottomRound(rect: QmlRect) {
-    return rect.y.round() + rect.height.round();
-}
