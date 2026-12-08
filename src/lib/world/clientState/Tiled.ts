@@ -147,6 +147,16 @@ namespace ClientState {
                         if (newGeometry.width !== oldGeometry.width) {
                             window.column.onUserResizeWidth(newGeometry.width);
                         }
+                        if (newGeometry.x !== oldGeometry.x) {
+                            // left-edge drag: the strip grows rightward from
+                            // its start, so pan the camera with the dragged
+                            // edge - it stays under the cursor instead of
+                            // snapping back to the strip's anchored start
+                            const tape = window.column.grid.tape;
+                            const desktop = window.column.grid.desktop;
+                            const stripStart = tape.stripStart(tape.index(window.column));
+                            tape.setOffset(stripStart - (newGeometry.x - desktop.tilingArea.x - window.column.grid.config.gapsInnerHorizontal));
+                        }
                         if (newGeometry.height !== oldGeometry.height) {
                             window.column.adjustWindowHeight(
                                 window,
