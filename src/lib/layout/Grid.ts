@@ -40,12 +40,16 @@ class Grid {
         this.userResizeFinishedDelayer = new Delayer(50, () => {
             // this delay prevents windows' contents from freezing after resizing
             this.desktop.onLayoutChanged();
-            this.desktop.arrange();
-            // the resized column must be completely seen after the drag
+            // the resized column recenters on the screen after the drag
+            // (clamped, so the camera never shows past the tape ends)
             const focused = this.getLastFocusedColumn();
             if (focused !== null) {
-                this.desktop.scrollToColumn(focused, "hard");
+                const index = this.tape.index(focused);
+                if (index >= 0) {
+                    this.tape.clampedCenterStrip(index);
+                }
             }
+            this.desktop.arrange();
         });
     }
 

@@ -8,7 +8,7 @@ tests.register("karusel tape integration", 1, () => {
     Assert.equal(config.columnWidth, 0.49);
     Assert.equal(config.gapsIn, 5);
     Assert.assert(config.wrapFocus);
-    Assert.equal(config.focusFitMethod, 1);
+    Assert.equal(config.focusFitMethod, 2, { message: "camera policy: clamped center (niri)" });
 
     function getGrid() {
         let grid: Grid | undefined;
