@@ -1,7 +1,7 @@
 # Karusel
 
 KWin script replicating **Hyprland's scrolling layout** (the "carousel" tape)
-with **Omarchy's shipped defaults** — no tweaks, no extra modes.
+**the niri way** — no tweaks, no mode system, no extra machinery.
 
 Two bases went in:
 
@@ -10,16 +10,10 @@ Two bases went in:
   window rules, docking, pinning, focus passing, the test harness.
 - Hyprland `ScrollingAlgorithm.cpp` + `ScrollTapeController.cpp`
   (main, as of Dec 2026) — the tape semantics, ported function by
-  function. Omarchy's defaults come from
-  `omacom/omarchy` (quattro): `default/hypr/looknfeel.lua`
-  (`scrolling.column_width = 0.49`, `general.gaps_in = 5`) and the
-  Hyprland scrolling defaults (`focus_fit_method = fit`,
-  `follow_focus = 1`, `follow_min_visible = 0.4`, `wrap_focus = true`,
-  `wrap_swapcol = true`, `fullscreen_on_one_column = true`,
-  `explicit_column_widths = "0.333, 0.5, 0.667, 1.0"`, `direction = right`).
-  karusel deviations from Omarchy (user contract, 0.1.4+): columns take the
-  window's own width instead of `column_width` (fallback only) and
-  `fullscreen_on_one_column` defaults off.
+  function. Behavioral reference priority: **niri's carousel first**
+  (windows keep their own size, free resize, camera follows focus),
+  karousel's KWin mechanics second; Omarchy config values are fallbacks
+  only and its mode system is gone.
 
 ## Behavior (niri-first scrolling contract)
 
@@ -59,60 +53,6 @@ Two bases went in:
 - `fit active/expand/all/visible/toend/tobeg`, `center`, `fit_into_view`,
   `snap`, `inhibit_scroll` are all implemented as actions.
 
-## Workspace layout modes (Omarchy's cycle)
-
-Every workspace cycles **dwindle -> floating -> scrolling -> dwindle**
-with a single action (cycle, also reversible), modeled on Omarchy's
-`omarchy-hyprland-workspace-layout-toggle` contract (Omarchy's plain
-`Super+L` is KDE's Lock Session, so the default keys stay on the L
-column with Shift). The mode is a
-property of the workspace; windows move between layouts on switch and
-back, and the mode remembers which windows it floated (only those are
-re-tiled when the mode ends). Modes are per-session: a KWin script
-cannot write state, so every workspace starts in scrolling on login.
-
-### Dwindle
-
-A faithful port of Hyprland's `DwindleAlgorithm` with Omarchy's dwindle
-defaults (`preserve_split`, `force_split = 2`: the new window always
-lands second in the split).
-
-- New windows split the pane of the focused (or hovered) window; a wide
-  pane splits side-by-side, a tall one top/bottom (`split_width_multiplier` 1)
-- `default_split_ratio` 1.2: the pre-existing window keeps the bigger
-  share; width actions move the split boundary, clamped to
-  [0.1, 1.9]; pushing a window's edge does the same
-- A toggle-split action flips the focused split (`togglesplit`); `swapsplit` is
-  available unbound
-- closing a window collapses its pane onto the sibling
-- focus navigates geometrically; window-move actions swap the
-  window with its neighbor
-- gaps: 8px top/bottom, 16px left/right at the screen edges;
-  `gaps_in` 5 between windows
-
-### Floating
-
-A port of Omarchy's `workspace-modes.lua`:
-
-- leaving a mode floats each window where it was: fully visible,
-  non-filling windows keep their spot (drawn in 10px, lowered by the
-  30px titlebar); anything else gets `min(1100, 64%) x min(760, 68%)`
-  centered and cascaded 36px per window (4 slots, down-right only, like
-  Omarchy)
-- new windows on a floating workspace float at once, centered-cascaded
-- only the mode-floated windows are re-tiled when the mode ends; windows
-  floated by the user or by rules stay floating
-
-## Undecoration
-
-By default karusel sets `noBorder = true` on **every tiled window** —
-Qt, KDE, GTK (server-side decorations) and anything else. Floating
-windows keep their decorations back so they stay draggable by their
-titlebar, which is what Omarchy's hyprbars does for floated windows.
-GTK apps that draw their own headerbars (CSD) keep those app-drawn
-headers — KWin cannot strip client-side chrome; that matches how those
-apps behave on Hyprland too (they'd render their own headerbars there).
-
 ## Differences from Hyprland (KWin substrate, not behavior)
 
 - Virtual desktops: Hyprland workspaces are per-monitor; KDE desktops
@@ -136,7 +76,7 @@ with the desktop. Assign natively:
 
 - System Settings → Shortcuts → search **"Karusel"** — each action appears
   there with its own assign button (37 actions: focus/window moves, column
-  width, fit variants, scroll, mode cycle, dwindle controls, floating).
+  width, fit variants, scroll, snap, consume/expel, floating).
 - Or: `kcmshell6 kcm_keys`.
 
 The actions (search names) and what they do are listed on the script's
@@ -146,7 +86,7 @@ Configure page in the KWin Scripts chooser.
 
 The Configure button in the KWin Scripts chooser opens a reference page:
 every action (with its Shortcuts search name) and the usage notes for the
-three workspace modes. There is deliberately nothing to configure — behavior
+one layout (the tape). There is deliberately nothing to configure — behavior
 defaults are locked (niri-first) and hotkeys are assigned natively. The page
 generated from the same keybinding table the script registers
 (`src/lib/keyBindings/definition.ts`).
@@ -177,10 +117,8 @@ Requires QtQuick 6.0, org.kde.kwin 3.0, org.kde.notification 1.0.
 
 ## Status
 
-Behavior port complete across all three Omarchy workspace modes:
-scrolling (tape: spawn, focus+tape, gestures, colresize,
-expel/consume/promote, swapcol, all fit variants, snap, inhibit),
-dwindle (tree, togglesplit, split ratio, swap, gaps)
-and floating (in-place/cascade placement, open-rule floats), cycling
-per workspace with Meta+Shift+L. Live Plasma validation still pending — see
-the limitations below.
+Two behaviors, nothing else: the niri-style carousel tape (spawn beside
+focused, own-size columns, free persistent resize, camera follows focus,
+colresize, expel/consume/promote, swapcol, fit variants, snap, inhibit)
+and plain KWin windows for everything floated. No mode system, no dwindle,
+no default hotkeys. Live Plasma validation ongoing.

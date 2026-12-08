@@ -147,10 +147,12 @@ tree restructures, barring `smart_resizing`).
 
 ## Cross-mode invariants (all three phases)
 
-- Reference priority (2026-12-08): niri's scrolling semantics first (own
-  window sizes, free resize, camera follows focus, no enforcement), then
-  karousel's KWin mechanics; Omarchy config values are fallbacks only —
-  Omarchy-first defaults repeatedly clashed with KDE and KWin reality.
+- Reference priority (2026-12-08, final): niri's carousel is the primary
+  borrowing source, karousel is the implementation option and source of
+  ideas, KWin is the canonical window manager. Omarchy is dropped
+  completely, along with its dwindle mode and the workspace-mode cycle:
+  two behaviors only — the niri carousel tape and plain KWin windows
+  (floated). Code stays minimal: no room for misbehaviour.
 - No default hotkeys: every action ships unassigned (Hyprland Meta combos
   collide with KDE defaults); assignment is native (System Settings →
   Shortcuts, search "Karusel").

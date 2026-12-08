@@ -1,8 +1,7 @@
 class Column {
     public grid: Grid;
 
-    // fraction of the usable width (scrolling:column_width, Omarchy default
-    // 0.49), clamped to Hyprland's [0.05, 1.0] bounds on every write
+    // fraction of the usable width (column_width, fallback 0.49), clamped to Hyprland's [0.05, 1.0] bounds on every write
     public widthFraction: number;
     private readonly windows: LinkedList<Window>;
     // fraction of the usable height each window gets; Hyprland SColumnData

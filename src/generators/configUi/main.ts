@@ -35,9 +35,9 @@ natively in <b>System Settings → Shortcuts</b>: search for
 assign button.<br/>
 <a href="file:///usr/share/applications/kcm_keys.desktop">Open System
 Settings → Shortcuts</a></p>
-<p>Behavioral reference: niri's scrolling semantics first (windows keep
-their own size, free resize, camera follows focus), then karousel's
-mechanics; Omarchy config values are fallbacks only. Settings can still be
+<p>Behavioral reference: niri's carousel first (windows keep their own
+size, free resize, camera follows focus), karousel's mechanics second;
+no mode system, no layout cycling. Settings can still be
 tuned in <code>kwinrc</code> group <code>[Script-karusel]</code> via
 <code>kwriteconfig6</code>; see the project README.</p>
 
@@ -55,11 +55,9 @@ content that fits. Scroll with a 3-finger touchpad swipe or the scroll
 actions; snap back with the snap action.</li>
 <li><b>Focus:</b> focus actions move between windows and wrap at the tape
 ends; window-move actions move a window between/within columns.</li>
-<li><b>Modes:</b> the cycle action switches the workspace layout — dwindle
-(binary split tree), floating (windows come loose where they were tiled),
-scrolling (the tape). Floating windows keep their tiles' geometry, inset.</li>
-<li><b>Dwindle:</b> new windows split the focused pane; the toggle-split
-action flips the split orientation; width actions move the split boundary.</li>
+<li><b>Two behaviors, nothing else:</b> the niri-style carousel tape on
+every workspace, and plain KWin windows for anything floated (the toggle
+action hands a window back to KWin untouched).</li>
 <li><b>Floating:</b> the toggle action makes a window float; on a floating
 workspace new windows open centered, cascaded.</li>
 <li><b>Look:</b> tiled windows keep their decorations; no default hotkey

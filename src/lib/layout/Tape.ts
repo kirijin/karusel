@@ -1,10 +1,10 @@
 // Tape - a faithful port of Hyprland's scrolling-layout tape
 // (ScrollTapeController + the scrolling config semantics in ScrollingAlgorithm),
-// horizontal direction only ("right", the Omarchy default).
+// horizontal direction only ("right").
 //
 // Model:
 //  - the tape is an ordered list of columns (strips), each with a width
-//    fraction of the usable width (scrolling:column_width, Omarchy default 0.49)
+//    fraction of the usable width (column_width, fallback 0.49)
 //  - every window in a column has a target size, a fraction of the usable
 //    height; the column is split vertically by these fractions
 //  - the camera has an offset (px) along the primary axis; with direction
@@ -180,7 +180,7 @@ class Tape {
         this.offset = Math.min(Math.max(center, 0), limit);
     }
 
-    // focus_fit_method: 0 = center, 1 = fit, 2 = clamped center (Omarchy default 1)
+    // focus_fit_method: 0 = center, 1 = fit, 2 = clamped center (default 1)
     public centerOrFitStrip(i: number) {
         if (this.config.focusFitMethod === 0) {
             this.centerStrip(i);

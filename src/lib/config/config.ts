@@ -1,5 +1,5 @@
 interface Config {
-    // Hyprland scrolling options, Omarchy defaults
+    // niri carousel options (hyprland-scrolling-derived names)
     columnWidth: number;
     focusFitMethod: number;
     followFocus: number;

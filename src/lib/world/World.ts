@@ -11,8 +11,6 @@ class World {
     private pendingFocusMode: Desktop.InputMode | null;
     // mode switches move windows between layout states; suppress the
     // per-window tape fitting during a transition (one arrange at the end)
-    private transition = false;
-    private transitionDepth = 0;
 
     constructor(config: Config) {
         this.pendingFocusMode = null;
@@ -29,7 +27,6 @@ class World {
             explicitColumnWidths: explicitColumnWidths,
             columnWidthStep: 0.05,
             scrollStep: 150,
-            modes: new ModesManager(this),
         });
 
         this.screenResizedDelayer = new Delayer(1000, () => {
@@ -165,27 +162,9 @@ class World {
         return mode;
     }
 
-    // mode-transition plumbing: per-window layout actions are suppressed while
-    // a workspace switches between dwindle/floating/scrolling; the transition
-    // itself issues a single arrange at the end
-    public beginTransition() {
-        this.transitionDepth++;
-        this.transition = true;
-    }
 
-    public endTransition() {
-        this.transitionDepth--;
-        if (this.transitionDepth <= 0) {
-            this.transitionDepth = 0;
-            this.transition = false;
-        }
-    }
 
-    public get isTransitioning() {
-        return this.transition;
-    }
-
-    // execute on the focused client regardless of its layout state (dwindle
+    // execute on the focused client regardless of its layout state
     // and floating windows are not tape windows)
     public doIfFocused(
         f: (clientManager: ClientManager, desktopManager: DesktopManager, client: ClientWrapper, desktop: Desktop) => void,

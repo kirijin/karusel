@@ -75,13 +75,13 @@ const keyBindingsDef: KeyBindingDef[] = [
     {
         name: "column-width-increase",
         description: "Increase column width",
-        comment: "dwindle: raise the focused split ratio",
+        comment: "colresize: nudge the column width",
         action: (world, actions) => () => world.doIfFocused(actions.columnWidthIncrease),
     },
     {
         name: "column-width-decrease",
         description: "Decrease column width",
-        comment: "dwindle: lower the focused split ratio",
+        comment: "colresize: nudge the column width down",
         action: (world, actions) => () => world.doIfFocused(actions.columnWidthDecrease),
     },
     {
@@ -171,30 +171,6 @@ const keyBindingsDef: KeyBindingDef[] = [
         description: "Consume the next column, or expel to it",
         comment: "hyprland layoutmsg consume_or_expel next",
         action: (world, actions) => () => world.doIfTiledFocused(actions.consumeOrExpel(false)),
-    },
-    {
-        name: "toggle-split",
-        description: "Toggle the split orientation (dwindle)",
-        comment: "omarchy SUPER + J: togglesplit",
-        action: (world, actions) => () => world.doIfFocused(actions.toggleSplit),
-    },
-    {
-        name: "swap-split",
-        description: "Swap the focused pane's sides (dwindle)",
-        comment: "hyprland layoutmsg swapsplit",
-        action: (world, actions) => () => world.doIfFocused(actions.swapSplit),
-    },
-    {
-        name: "cycle-layout",
-        description: "Cycle the workspace layout",
-        comment: "omarchy SUPER + L: dwindle -> floating -> scrolling (no default key: KDE owns Meta+L)",
-        action: (world, actions) => () => world.do(actions.cycleLayout),
-    },
-    {
-        name: "cycle-layout-back",
-        description: "Cycle the workspace layout backwards",
-        comment: "omarchy SUPER + ALT + L: cycles the layout back (no default key: Meta+Alt+L is the layout switch)",
-        action: (world, actions) => () => world.do(actions.cycleLayoutBack),
     },
     {
         name: "scroll-left-column",

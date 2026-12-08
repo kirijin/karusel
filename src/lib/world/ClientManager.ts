@@ -41,30 +41,9 @@ class ClientManager {
         ) {
             Clients.makeTileable(kwinClient);
             console.assert(Clients.canTileNow(kwinClient));
-            // Hyprland: a window opening on a floating workspace floats from
-            // its first frame (the window rule floats it with a size and
-            // position); on a dwindle workspace it splits the focused pane
-            if (desktop.mode === "floating") {
-                constructState = (client) => {
-                    const state = new ClientState.Floating(this.world, client, false);
-                    desktop!.floatingOwned.add(client);
-                    // omarchy open_position: centered, stepped from the last
-                    const rect = FloatingMode.openRect(
-                        { x: desktop!.clientArea.x, y: desktop!.clientArea.y, width: desktop!.clientArea.width, height: desktop!.clientArea.height },
-                        desktop!.floatingCascade,
-                    );
-                    desktop!.floatingCascade++;
-                    client.place(rect.x, rect.y, rect.width, rect.height);
-                    return state;
-                };
-            } else if (desktop.mode === "dwindle") {
-                const openingOn = this.findDwindleOpenTarget(desktop, kwinClient);
-                constructState = (client) => new ClientState.Dwindled(this.world, client, desktop!, openingOn);
-            } else {
-                constructState = (client) => new ClientState.Tiled(this.world, client, desktop!.grid);
-            }
+            constructState = (client) => new ClientState.Tiled(this.world, client, desktop!.grid);
         } else {
-            constructState = (client: ClientWrapper) => new ClientState.Floating(this.world, client, false);
+            constructState = (client: ClientWrapper) => new ClientState.Floating(this.world, client);
         }
 
         const client = new ClientWrapper(
@@ -119,33 +98,27 @@ class ClientManager {
         }
     }
 
-    public tileClientIntoMode(client: ClientWrapper, desktop: Desktop) {
-        const state = client.stateManager.getState();
-        if (state instanceof ClientState.Tiled || state instanceof ClientState.Dwindled) {
-            return;
-        }
-        // tile into the workspace's current layout mode
-        if (desktop.mode === "dwindle") {
-            client.stateManager.setState(() => new ClientState.Dwindled(this.world, client, desktop, desktop.dwindleTree.firstLeaf() ?? undefined), FocusPassing.Type.None);
-        } else {
-            client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
-        }
-        desktop.floatingOwned.delete(client);
-    }
-
-    public tileKwinClientIntoMode(kwinClient: KwinClient, desktop: Desktop) {
+    public tileKwinClient(kwinClient: KwinClient, desktop: Desktop) {
         const client = this.clientMap.get(kwinClient);
         if (client === undefined) {
             return;
         }
-        this.tileClientIntoMode(client, desktop);
+        this.tileClient(client, desktop);
+    }
+
+    public tileClient(client: ClientWrapper, desktop: Desktop) {
+        const state = client.stateManager.getState();
+        if (state instanceof ClientState.Tiled) {
+            return;
+        }
+        client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
     }
 
     public floatClient(client: ClientWrapper) {
         if (client.stateManager.getState() instanceof ClientState.Floating) {
             return;
         }
-        client.stateManager.setState(() => new ClientState.Floating(this.world, client, true), FocusPassing.Type.None);
+        client.stateManager.setState(() => new ClientState.Floating(this.world, client), FocusPassing.Type.None);
     }
 
     public floatKwinClient(kwinClient: KwinClient) {
@@ -179,7 +152,7 @@ class ClientManager {
             return;
         }
         console.assert(client.stateManager.getState() instanceof ClientState.Pinned);
-        client.stateManager.setState(() => new ClientState.Floating(this.world, client, false), FocusPassing.Type.None);
+        client.stateManager.setState(() => new ClientState.Floating(this.world, client), FocusPassing.Type.None);
         this.pinManager.removeClient(kwinClient);
         for (const desktop of this.desktopManager.getDesktopsForClient(kwinClient)) {
             desktop.onPinsChanged();
@@ -199,91 +172,14 @@ class ClientManager {
             if (desktop === undefined) {
                 return;
             }
-            this.tileClientIntoMode(client, desktop);
-        } else if (clientState instanceof ClientState.Tiled || clientState instanceof ClientState.Dwindled) {
-            client.stateManager.setState(() => new ClientState.Floating(this.world, client, true), FocusPassing.Type.None);
+            this.tileClient(client, desktop);
+        } else if (clientState instanceof ClientState.Tiled) {
+            client.stateManager.setState(() => new ClientState.Floating(this.world, client), FocusPassing.Type.None);
         }
     }
 
     public findClient(kwinClient: KwinClient) {
         return this.clientMap.get(kwinClient);
-    }
-
-    // transition helpers: move a window between layout states (mode switch)
-
-    public tileFromLayout(client: ClientWrapper, desktop: Desktop) {
-        client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
-        desktop.floatingOwned.delete(client);
-    }
-
-    public dwindleFromLayout(client: ClientWrapper, desktop: Desktop, openingOn: ClientWrapper | undefined) {
-        client.stateManager.setState(() => new ClientState.Dwindled(this.world, client, desktop, openingOn), FocusPassing.Type.None);
-        desktop.floatingOwned.delete(client);
-    }
-
-    public floatFromLayout(client: ClientWrapper, desktop: Desktop) {
-        const spot = roundQtRect(client.kwinClient.frameGeometry);
-        client.stateManager.setState(() => new ClientState.Floating(this.world, client, false), FocusPassing.Type.None);
-        const rect = FloatingMode.placeFromTiled(
-            { x: desktop.clientArea.x, y: desktop.clientArea.y, width: desktop.clientArea.width, height: desktop.clientArea.height },
-            spot,
-            desktop.floatingCascade,
-        );
-        desktop.floatingCascade++;
-        desktop.floatingOwned.add(client);
-        client.place(rect.x, rect.y, rect.width, rect.height);
-    }
-
-    // tiled/dwindle/floating windows of a desktop, for focus navigation and
-    // mode transitions
-    public getLayoutClients(desktop: Desktop) {
-        const clients: ClientWrapper[] = [];
-        for (const client of this.clientMap.values()) {
-            const kwinClient = client.kwinClient;
-            if (kwinClient.desktops.length > 0 && !kwinClient.desktops.includes(desktop.kwinDesktop)) {
-                continue;
-            }
-            const state = client.stateManager.getState();
-            if (state instanceof ClientState.Tiled || state instanceof ClientState.Dwindled || state instanceof ClientState.Floating || state instanceof ClientState.Pinned) {
-                clients.push(client);
-            }
-        }
-        return clients;
-    }
-
-    // Hyprland dwindle addTarget: a new window opens on the window under the
-    // cursor, or on the focused window of the workspace
-    private findDwindleOpenTarget(desktop: Desktop, kwinClient: KwinClient) {
-        const cursor = Workspace.cursorPos;
-        let underCursor: ClientWrapper | undefined;
-        for (const wrapper of this.dwindleClients(desktop)) {
-            if (wrapper.kwinClient === kwinClient) {
-                continue;
-            }
-            if (rectContainsPoint(roundQtRect(wrapper.kwinClient.frameGeometry), cursor)) {
-                underCursor = wrapper;
-            }
-        }
-        if (underCursor !== undefined) {
-            return underCursor;
-        }
-        if (Workspace.activeWindow !== null && Workspace.activeWindow !== kwinClient) {
-            const focused = this.clientMap.get(Workspace.activeWindow);
-            if (focused !== undefined && desktop.dwindleTree.has(focused)) {
-                return focused;
-            }
-        }
-        return undefined;
-    }
-
-    private dwindleClients(desktop: Desktop) {
-        const clients: ClientWrapper[] = [];
-        for (const wrapper of this.clientMap.values()) {
-            if (desktop.dwindleTree.has(wrapper)) {
-                clients.push(wrapper);
-            }
-        }
-        return clients;
     }
 
     public hasClient(kwinClient: KwinClient) {

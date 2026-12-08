@@ -1,5 +1,5 @@
 interface LayoutConfig {
-    // Hyprland scrolling defaults as configured by Omarchy
+    // scrolling layout options
     gapsInnerHorizontal: number;
     gapsInnerVertical: number;
     columnWidth: number;

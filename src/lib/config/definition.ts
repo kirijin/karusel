@@ -59,7 +59,7 @@ const defaultWindowRules = `[
 ]`;
 
 // The configuration surface mirrors Hyprland's scrolling layout options; every
-// default is Omarchy's shipped value ("no tweaks").
+// fallback value.
 const configDef = [
     {
         name: "columnWidth",

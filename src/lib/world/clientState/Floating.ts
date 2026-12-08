@@ -3,33 +3,13 @@ namespace ClientState {
         private readonly client: ClientWrapper;
         private readonly signalManager: SignalManager;
 
-        constructor(world: World, client: ClientWrapper, limitHeight: boolean) {
+        constructor(world: World, client: ClientWrapper) {
             this.client = client;
-            if (limitHeight && client.kwinClient.tile === null) {
-                Floating.limitHeight(client);
-            }
             this.signalManager = Floating.initSignalManager(world, client.kwinClient);
         }
 
         public destroy(passFocus: FocusPassing.Type) {
             this.signalManager.destroy();
-        }
-
-        // TODO: move to `Tiled.restoreClientAfterTiling`
-        private static limitHeight(client: ClientWrapper) {
-            const placementArea = Workspace.clientArea(
-                ClientAreaOption.PlacementArea,
-                client.kwinClient.output,
-                Clients.getKwinDesktopApprox(client.kwinClient),
-            );
-            const clientRect = client.kwinClient.frameGeometry;
-            const width = client.preferredWidth;
-            client.place(
-                clientRect.x.round(),
-                clientRect.y.round(),
-                width,
-                Math.min(clientRect.height.round(), Math.round(placementArea.height / 2)),
-            );
         }
 
         private static initSignalManager(world: World, kwinClient: KwinClient) {
