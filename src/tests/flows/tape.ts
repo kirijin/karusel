@@ -7,7 +7,7 @@ tests.register("karusel tape integration", 1, () => {
     const { qtMock, workspaceMock, world } = init(config);
     Assert.equal(config.columnWidth, 0.49);
     Assert.equal(config.gapsIn, 5);
-    Assert.assert(config.fullscreenOnOneColumn);
+    Assert.assert(!config.fullscreenOnOneColumn, { message: "fullscreen_on_one_column is off: no horizontal maximize" });
     Assert.assert(config.wrapFocus);
     Assert.equal(config.focusFitMethod, 1);
 
@@ -23,7 +23,11 @@ tests.register("karusel tape integration", 1, () => {
         return desktop!;
     }
 
-    const [client1, client2, client3] = workspaceMock.createClients(3);
+    const [client1, client2, client3] = workspaceMock.createClientsWithFrames(
+        new MockQmlRect(10, 10, 100, 300),
+        new MockQmlRect(10, 10, 350, 300),
+        new MockQmlRect(10, 10, 100, 300),
+    );
     Assert.assert(workspaceMock.activeWindow === client3);
 
     // spawn: three windows -> three columns
@@ -51,17 +55,15 @@ tests.register("karusel tape integration", 1, () => {
     Assert.assert(column1!.isToTheLeftOf(column2!), { message: "columns keep spawn order" });
     Assert.assert(column2!.isToTheLeftOf(column3!));
 
-    // Omarchy defaults: column_width 0.49 of the 778-wide tiling area
-    // (800 clientArea minus the 8/8/11/11 margins), minus the 5px gaps-in
-    // on both sides
+    // scrolling never enforces a horizontal size: a column takes the window's
+    // own width, minus the 5px gaps-in on both sides
     const desk = getDesktop();
     world.do(() => {}); // arrange
-    const tilingWidth = desk.tilingArea.width;
     const frame1 = client1.getActualFrameGeometry();
     const frame2 = client2.getActualFrameGeometry();
-    Assert.equal(frame1.width, Math.round(tilingWidth * 0.49) - 2 * config.gapsIn, { message: "column window width = fraction - 2*gapsIn" });
+    Assert.equal(frame1.width, 100 - 2 * config.gapsIn, { message: "column keeps the window's own width" });
     Assert.equal(frame1.height, desk.tilingArea.height, { message: "single window fills the column height (no top/bottom gaps at the edges)" });
-    Assert.equal(frame2.width, frame1.width);
+    Assert.equal(frame2.width, 350 - 2 * config.gapsIn);
 
     // focus right from the last column wraps to the first (wrap_focus) and the
     // tape fits the wrapped column into view (focus_fit_method = fit)
@@ -74,10 +76,10 @@ tests.register("karusel tape integration", 1, () => {
     Assert.assert(workspaceMock.activeWindow === client2);
     Assert.assert(grid.tape.isStripVisible(grid.tape.index(column2!), true));
 
-    // focus down/up within a column is not possible with single-window
-    // columns; add a window into a focus action: colresize +conf cycles 0.49 ->
-    // 0.5 (explicit_column_widths "0.333, 0.5, 0.667, 1.0")
-    Assert.equal(column2!.widthFraction, 0.49);
+    // colresize +conf cycles the explicit widths (0.333, 0.5, 0.667, 1.0):
+    // client2's own fraction (350px of the tiling area) sits between 0.333
+    // and 0.5, so +conf picks 0.5 and -conf drops to 0.333
+    Assert.equal(column2!.widthFraction, 350 / desk.tilingArea.width);
     qtMock.fireShortcut("karusel-cycle-preset-widths");
     Assert.equal(column2!.widthFraction, 0.5, { message: "colresize +conf cycles the explicit widths" });
     qtMock.fireShortcut("karusel-cycle-preset-widths-reverse");
@@ -89,12 +91,21 @@ tests.register("karusel tape integration", 1, () => {
     qtMock.fireShortcut("karusel-scroll-right-column");
     workspaceMock.removeWindow(client3);
     Assert.equal(grid.getColumnCount(), 2);
-    Assert.assert(desk.scrollX <= Math.max(grid.tape.maxExtent() - 800, 1), { message: "offset clamped after removing the last column" });
+    Assert.assert(desk.scrollX <= Math.max(grid.tape.maxExtent() - desk.tilingArea.width, 1), { message: "offset clamped after removing the last column" });
 
-    // a lone window/column spans the whole screen (fullscreen_on_one_column)
+    // a lone column keeps the window's own width too (fullscreen_on_one_column
+    // is off: scrolling never maximizes a window horizontally)
     workspaceMock.removeWindow(client2);
     Assert.equal(grid.getColumnCount(), 1);
     world.do(() => {}); // arrange
     const loneFrame = client1.getActualFrameGeometry();
-    Assert.equal(loneFrame.width, desk.tilingArea.width - 2 * config.gapsIn, { message: "single column spans the full width" });
+    Assert.equal(loneFrame.width, 100 - 2 * config.gapsIn, { message: "single column keeps the window's own width" });
+
+    // horizontal resize: dragging a column's edge resizes the column and the
+    // width persists across later arranges
+    workspaceMock.resizeWindow(client1, true, false, false, new MockQmlSize(60, 0));
+    world.do(() => {});
+    Assert.equal(client1.getActualFrameGeometry().width, 100 + 60 - 2 * config.gapsIn, { message: "edge drag grows the column" });
+    world.do(() => {});
+    Assert.equal(client1.getActualFrameGeometry().width, 100 + 60 - 2 * config.gapsIn, { message: "the resized width persists" });
 });

@@ -5,7 +5,9 @@ tests.register("karusel mode transition fits focused window", 1, () => {
     const config = getDefaultConfig();
     const { qtMock, workspaceMock, world } = init(config);
 
-    const [client1, client2, client3] = workspaceMock.createClients(3);
+    // wide columns so the tape actually overflows the viewport (columns take
+    // the window's own width now)
+    const [client1, client2, client3] = workspaceMock.createClientsWithWidths(600, 600, 600);
     let desktop: Desktop | undefined;
     world.do((cm, dm) => desktop = dm.getCurrentDesktop());
 

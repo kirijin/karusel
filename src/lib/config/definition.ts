@@ -99,7 +99,7 @@ const configDef = [
     {
         name: "fullscreenOnOneColumn",
         type: "Bool",
-        default: true,
+        default: false,
     },
     {
         name: "gapsIn",

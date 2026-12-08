@@ -17,12 +17,21 @@ Two bases went in:
   `follow_focus = 1`, `follow_min_visible = 0.4`, `wrap_focus = true`,
   `wrap_swapcol = true`, `fullscreen_on_one_column = true`,
   `explicit_column_widths = "0.333, 0.5, 0.667, 1.0"`, `direction = right`).
+  karusel deviations from Omarchy (user contract, 0.1.4+): columns take the
+  window's own width instead of `column_width` (fallback only) and
+  `fullscreen_on_one_column` defaults off.
 
 ## Behavior (the Hyprland contract)
 
-- Windows live on a horizontal tape of columns; every column is
-  `column_width` (0.49) of the usable width, so ~2 columns fit per screen.
-- A lone column spans the whole width (`fullscreen_on_one_column`).
+- Windows live on a horizontal tape of columns; a column takes **the
+  window's own width** (apps like terminals size themselves), clamped to
+  [0.05, 1.0] of the usable width; `column_width` (0.49) is only the
+  fallback. Horizontal size is never enforced: edge-drag resizing works
+  and the size persists.
+- A lone column keeps the window's width too (`fullscreen_on_one_column`
+  defaults off — scrolling never maximizes a window horizontally).
+- Only the vertical size is layout-owned: windows fill their column's
+  height (full height for single-window columns).
 - A new window opens in its **own column right after the focused one**
   and the tape fits it into view (`newTarget`).
 - Focus moves (`Meta+A/D/W/S`) jump columns/windows; focus **wraps** at the

@@ -11,8 +11,10 @@ namespace ClientState {
 
             // Hyprland newTarget: a window joining the tape gets its own
             // column to the right of the focused one (or at the end of the
-            // tape), then the tape fits the new column into view
-            const column = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn(), grid.config.columnWidth);
+            // tape), then the tape fits the new column into view; the column
+            // takes the window's own width (user contract: scrolling never
+            // enforces a horizontal size)
+            const column = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn(), Tiled.initialColumnWidth(client, grid));
             const window = new Window(client, column);
 
             this.window = window;
@@ -215,7 +217,7 @@ namespace ClientState {
             if (droppingOn === null || droppingOn === window) {
                 // dropped on the desktop or back onto itself: a fresh column at
                 // the end of the tape
-                const newColumn = new Column(grid, grid.getLastColumn(), grid.config.columnWidth);
+                const newColumn = new Column(grid, grid.getLastColumn(), Tiled.initialColumnWidth(window.client, grid));
                 window.moveToColumn(newColumn, true, FocusPassing.Type.None);
                 grid.desktop.centerOrFitVisibleColumn(newColumn);
                 return;
@@ -237,12 +239,12 @@ namespace ClientState {
                 grid.desktop.centerOrFitVisibleColumn(droppingColumn);
             } else if (withinRangeLeft) {
                 // new column to the left of the hovered one
-                const newColumn = new Column(grid, grid.getLeftColumn(droppingColumn) ?? null, grid.config.columnWidth);
+                const newColumn = new Column(grid, grid.getLeftColumn(droppingColumn) ?? null, Tiled.initialColumnWidth(window.client, grid));
                 window.moveToColumn(newColumn, true, FocusPassing.Type.None);
                 grid.desktop.centerOrFitVisibleColumn(newColumn);
             } else {
                 // new column to the right of the hovered one
-                const newColumn = new Column(grid, droppingColumn, grid.config.columnWidth);
+                const newColumn = new Column(grid, droppingColumn, Tiled.initialColumnWidth(window.client, grid));
                 window.moveToColumn(newColumn, true, FocusPassing.Type.None);
                 grid.desktop.centerOrFitVisibleColumn(newColumn);
             }
@@ -254,9 +256,21 @@ namespace ClientState {
                 return;
             }
 
-            const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn(), grid.config.columnWidth);
+            const newColumn = new Column(grid, grid.getLastFocusedColumn() ?? grid.getLastColumn(), Tiled.initialColumnWidth(window.client, grid));
             const passFocus = window.isFocused() ? FocusPassing.Type.OnUnfocus : FocusPassing.Type.None;
             window.moveToColumn(newColumn, true, passFocus);
+        }
+
+        // scrolling never enforces a horizontal size: a new column takes the
+        // window's own width (apps like terminals size themselves), clamped to
+        // Column's [0.05, 1.0]; columnWidth is only the fallback
+        private static initialColumnWidth(client: ClientWrapper, grid: Grid): number {
+            const area = grid.desktop.tilingArea.width;
+            const width = client.kwinClient.frameGeometry.width.round();
+            if (width <= 0 || area <= 0) {
+                return grid.config.columnWidth;
+            }
+            return clamp(width / area, 0.05, 1.0);
         }
 
         private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {
