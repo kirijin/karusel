@@ -1,3 +1,3 @@
 function log(...args: any[]) {
-    console.log("Karusel:", ...args);
+    console.warn("Karusel:", ...args);
 }

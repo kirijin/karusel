@@ -7,7 +7,6 @@ interface KeyBindingDef {
     name: string;
     description: string;
     comment?: string;
-    defaultKeySequence?: string;
     // lazy factory: getKeyBindings ties the closure to a live World/Actions
     action: (world: World, actions: Actions) => () => void;
 }
@@ -208,7 +207,7 @@ const keyBindingsDef: KeyBindingDef[] = [
 ];
 
 function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
-    return keyBindingsDef.map(({ name, description, comment, defaultKeySequence, action }) => ({
-        name, description, comment, defaultKeySequence, action: action(world, actions),
+    return keyBindingsDef.map(({ name, description, comment, action }) => ({
+        name, description, comment, action: action(world, actions),
     }));
 }

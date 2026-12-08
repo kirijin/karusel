@@ -9,8 +9,6 @@ class World {
     // a focus move requested by a keybind action or the focus passer; consumed
     // by the next activation (Hyprland's INPUT_MODE_HARD)
     private pendingFocusMode: Desktop.InputMode | null;
-    // mode switches move windows between layout states; suppress the
-    // per-window tape fitting during a transition (one arrange at the end)
 
     constructor(config: Config) {
         this.pendingFocusMode = null;
@@ -163,9 +161,8 @@ class World {
     }
 
 
-
-    // execute on the focused client regardless of its layout state
-    // and floating windows are not tape windows)
+    // execute on the focused client - floated windows included, they are not
+    // tape windows (the toggle-float action and window rules use this path)
     public doIfFocused(
         f: (clientManager: ClientManager, desktopManager: DesktopManager, client: ClientWrapper, desktop: Desktop) => void,
     ) {

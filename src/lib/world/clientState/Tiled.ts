@@ -265,15 +265,16 @@ namespace ClientState {
         }
 
         // scrolling never enforces a horizontal size: a new column takes the
-        // window's own width (apps like terminals size themselves), clamped to
-        // Column's [0.05, 1.0]; columnWidth is only the fallback
+        // window's own width (apps like terminals size themselves, and windows
+        // wider than the screen keep it - the tape scrolls), clamped to
+        // Column's [0.05, maxColumnWidth]; columnWidth is only the fallback
         private static initialColumnWidth(client: ClientWrapper, grid: Grid): number {
             const area = grid.desktop.tilingArea.width;
             const width = client.kwinClient.frameGeometry.width.round();
             if (width <= 0 || area <= 0) {
                 return grid.config.columnWidth;
             }
-            return clamp(width / area, 0.05, 1.0);
+            return Column.clampWidthFraction(width / area);
         }
 
         private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {

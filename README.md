@@ -75,7 +75,7 @@ KDE shortcuts, so every karusel action ships unassigned and nothing interferes
 with the desktop. Assign natively:
 
 - System Settings → Shortcuts → search **"Karusel"** — each action appears
-  there with its own assign button (37 actions: focus/window moves, column
+  there with its own assign button (33 actions: focus/window moves, column
   width, fit variants, scroll, snap, consume/expel, floating).
 - Or: `kcmshell6 kcm_keys`.
 

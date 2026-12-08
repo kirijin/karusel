@@ -11,18 +11,15 @@ class ShortcutAction {
     }
 
     private static initShortcutHandler(keyBinding: ShortcutAction.KeyBinding) {
-        const sequenceLine = keyBinding.defaultKeySequence !== undefined ?
-            `    sequence: "${keyBinding.defaultKeySequence}";
-` :
-            "";
-
+        // no default hotkeys: every action ships unassigned (KDE owns the
+        // Meta combos); assignment is native, in System Settings -> Shortcuts
         return Qt.createQmlObject(
             `import QtQuick 6.0
 import org.kde.kwin 3.0
 ShortcutHandler {
     name: "karusel-${keyBinding.name}";
     text: "Karusel: ${keyBinding.description}";
-${sequenceLine}}`,
+}`,
             qmlBase,
         ) as ShortcutHandler;
     }
@@ -32,6 +29,5 @@ namespace ShortcutAction {
     export interface KeyBinding {
         name: string;
         description: string;
-        defaultKeySequence?: string;
     }
 }

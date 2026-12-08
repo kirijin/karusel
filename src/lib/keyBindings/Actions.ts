@@ -11,11 +11,6 @@ class Actions {
         window.focus();
     }
 
-    private focusClient(client: ClientWrapper) {
-        this.world.setPendingFocusMode("hard");
-        client.focus();
-    }
-
     // Hyprland SColumnData::idxForHeight: insertion index under the pointer -
     // the number of windows whose top edge is above the given y
     private static idxForHeight(column: Column, y: number) {

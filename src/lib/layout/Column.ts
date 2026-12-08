@@ -8,10 +8,14 @@ class Column {
     // targetSizes semantics
     private readonly targetSizes: number[];
     private focusTaker: Window | null;
-    private static readonly minColumnWidth = 0.05;
-    // niri/hyprland scrolling let columns be wider than the screen (the tape
+    public static readonly minColumnWidth = 0.05;
+    // niri scrolling lets columns be wider than the screen (the tape
     // scrolls); 1.0 would force-fit a column to the viewport
-    private static readonly maxColumnWidth = 4.0;
+    public static readonly maxColumnWidth = 4.0;
+
+    public static clampWidthFraction(fraction: number) {
+        return clamp(fraction, Column.minColumnWidth, Column.maxColumnWidth);
+    }
     private static readonly minRowHeight = 0.1;
 
     constructor(grid: Grid, leftColumn: Column | null, widthFraction?: number) {

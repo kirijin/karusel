@@ -116,4 +116,10 @@ tests.register("karusel tape integration", 1, () => {
     Assert.equal(client1.getActualFrameGeometry().width, widthBeforeDrag + 60, { message: "drag resize sets the dragged width" });
     world.do(() => {});
     Assert.equal(client1.getActualFrameGeometry().width, widthBeforeDrag + 60, { message: "the resized width persists" });
+
+    // a window wider than the screen keeps its own width at spawn (no
+    // force-fit to the viewport; the tape scrolls) - niri semantics
+    const [oversize] = workspaceMock.createClientsWithFrames(new MockQmlRect(10, 10, 3000, 300));
+    world.do(() => {});
+    Assert.equal(oversize.getActualFrameGeometry().width, 3000 - 2 * config.gapsIn, { message: "oversize window keeps its own width (no force-fit)" });
 });

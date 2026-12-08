@@ -58,8 +58,8 @@ const defaultWindowRules = `[
     }
 ]`;
 
-// The configuration surface mirrors Hyprland's scrolling layout options; every
-// fallback value.
+// niri-carousel options; the values here are fallbacks (niri keeps window
+// own sizes and follows focus natively)
 const configDef = [
     {
         name: "columnWidth",
