@@ -282,7 +282,7 @@ namespace ClientState {
             if (width <= 0 || area <= 0) {
                 return grid.config.columnWidth;
             }
-            return Column.clampWidthFraction(width / area);
+            return Column.clampWidthFraction(width / area, grid);
         }
 
         private static prepareClientForTiling(client: ClientWrapper, clientConfig: LayoutConfig) {

@@ -120,5 +120,6 @@ tests.register("karusel tape integration", 1, () => {
     // force-fit to the viewport; the tape scrolls) - niri semantics
     const [oversize] = workspaceMock.createClientsWithFrames(new MockQmlRect(10, 10, 3000, 300));
     world.do(() => {});
-    Assert.equal(oversize.getActualFrameGeometry().width, 3000, { message: "oversize window keeps its own width (no force-fit)" });
+    // a window wider than the screen is capped at screen width - 8px
+    Assert.equal(oversize.getActualFrameGeometry().width, 800 - 8, { message: "oversize window is capped at screen width - 8px" });
 });

@@ -9,17 +9,22 @@ class Column {
     private readonly targetSizes: number[];
     private focusTaker: Window | null;
     public static readonly minColumnWidth = 0.05;
-    // niri scrolling lets columns be wider than the screen (the tape
-    // scrolls); 1.0 would force-fit a column to the viewport
-    public static readonly maxColumnWidth = 4.0;
 
-    public static clampWidthFraction(fraction: number) {
-        return clamp(fraction, Column.minColumnWidth, Column.maxColumnWidth);
+    // user spec: a window's width never exceeds screen width - 8px (the tape
+    // still scrolls; columns narrower than the screen are unaffected)
+    public static maxWidthFraction(grid: Grid): number {
+        const screenWidth = grid.desktop.clientArea.width;
+        const usable = Math.max(1, grid.desktop.tilingArea.width);
+        return (screenWidth - 8 + 2 * grid.config.gapsInnerHorizontal) / usable;
+    }
+
+    public static clampWidthFraction(fraction: number, grid: Grid): number {
+        return clamp(fraction, Column.minColumnWidth, Column.maxWidthFraction(grid));
     }
     private static readonly minRowHeight = 0.1;
 
     constructor(grid: Grid, leftColumn: Column | null, widthFraction?: number) {
-        this.widthFraction = clamp(widthFraction ?? grid.config.columnWidth, Column.minColumnWidth, Column.maxColumnWidth);
+        this.widthFraction = Column.clampWidthFraction(widthFraction ?? grid.config.columnWidth, grid);
         this.windows = new LinkedList();
         this.targetSizes = [];
         this.focusTaker = null;
@@ -96,7 +101,7 @@ class Column {
     }
 
     public setWidthFraction(fraction: number, applyScroll: boolean) {
-        const clamped = clamp(fraction, Column.minColumnWidth, Column.maxColumnWidth);
+        const clamped = Column.clampWidthFraction(fraction, this.grid);
         if (clamped === this.widthFraction && applyScroll) {
             return;
         }
@@ -137,10 +142,9 @@ class Column {
         // space): every drag event sets the column to exactly the dragged
         // frame width plus its two gaps, so the finishing arrange reproduces
         // the dragged size verbatim - no per-event delta accumulation
-        this.widthFraction = clamp(
+        this.widthFraction = Column.clampWidthFraction(
             (currentFrameWidth + 2 * this.grid.config.gapsInnerHorizontal) / usableWidth,
-            Column.minColumnWidth,
-            Column.maxColumnWidth,
+            this.grid,
         );
         this.grid.onColumnWidthChanged(this);
     }
