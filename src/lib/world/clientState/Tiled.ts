@@ -81,7 +81,6 @@ namespace ClientState {
 
             let moving = false;
             let resizing = false;
-            let resizeStartFraction = 0;
             manager.connect(kwinClient.interactiveMoveResizeStarted, () => {
                 if (kwinClient.move) {
                     if (config.untileOnDrag) {
@@ -96,7 +95,6 @@ namespace ClientState {
 
                 if (kwinClient.resize) {
                     resizing = true;
-                    resizeStartFraction = window.column.widthFraction;
                     window.column.grid.onUserResizeStarted();
                 }
             });
@@ -146,12 +144,16 @@ namespace ClientState {
 
                 if (kwinClient.resize) {
                     world.do(() => {
+                        if (!resizing) {
+                            // belt and braces: KWin may deliver geometry
+                            // changes before the started handler captured the
+                            // drag - the resize path is stateless, so just
+                            // enter it here
+                            resizing = true;
+                            window.column.grid.onUserResizeStarted();
+                        }
                         if (newGeometry.width !== oldGeometry.width) {
-                            window.column.onUserResizeWidth(
-                                resizeStartFraction,
-                                newGeometry.width - oldGeometry.width,
-                                newGeometry.x !== oldGeometry.x,
-                            );
+                            window.column.onUserResizeWidth(newGeometry.width);
                         }
                         if (newGeometry.height !== oldGeometry.height) {
                             window.column.adjustWindowHeight(

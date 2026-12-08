@@ -10,7 +10,9 @@ class Column {
     private readonly targetSizes: number[];
     private focusTaker: Window | null;
     private static readonly minColumnWidth = 0.05;
-    private static readonly maxColumnWidth = 1.0;
+    // niri/hyprland scrolling let columns be wider than the screen (the tape
+    // scrolls); 1.0 would force-fit a column to the viewport
+    private static readonly maxColumnWidth = 4.0;
     private static readonly minRowHeight = 0.1;
 
     constructor(grid: Grid, leftColumn: Column | null, widthFraction?: number) {
@@ -126,40 +128,18 @@ class Column {
     // Hyprland resizeTarget, horizontal part. Dragging the left (inner) edge
     // keeps the right edge stationary on screen, dragging the right (outer)
     // edge keeps the left edge fixed; both clamp to [0.05, 1.0].
-    public onUserResizeWidth(startFraction: number, deltaPx: number, resizingLeftSide: boolean) {
+    public onUserResizeWidth(currentFrameWidth: number) {
         const usableWidth = Math.max(1, this.grid.desktop.tilingArea.width);
-        const oldFraction = this.widthFraction;
-        const requestedDelta = (resizingLeftSide ? -deltaPx : deltaPx) / usableWidth;
-
-        let newFraction = clamp(startFraction + requestedDelta, Column.minColumnWidth, Column.maxColumnWidth);
-        let actualDelta = newFraction - oldFraction;
-
-        if (resizingLeftSide) {
-            const onScreenStart = this.getLeft() - this.grid.desktop.scrollX;
-            if (actualDelta * usableWidth > onScreenStart) {
-                actualDelta = clamp(onScreenStart / usableWidth, oldFraction - Column.maxColumnWidth, Column.maxColumnWidth - oldFraction);
-                newFraction = oldFraction + actualDelta;
-                actualDelta = newFraction - oldFraction;
-            }
-        } else {
-            const onScreenEnd = this.getRight() - this.grid.desktop.scrollX;
-            if (onScreenEnd + actualDelta * usableWidth > usableWidth) {
-                actualDelta = clamp((usableWidth - onScreenEnd) / usableWidth, oldFraction - Column.maxColumnWidth, Column.maxColumnWidth - oldFraction);
-                newFraction = oldFraction + actualDelta;
-                actualDelta = newFraction - oldFraction;
-            }
-        }
-
-        if (actualDelta !== 0) {
-            this.widthFraction = oldFraction + actualDelta;
-            if (resizingLeftSide) {
-                // keep the right edge stationary
-                this.grid.desktop.adjustScroll(actualDelta * usableWidth, false);
-            }
-            this.grid.onColumnWidthChanged(this);
-        }
-
-        this.grid.desktop.onLayoutChanged();
+        // cumulative and idempotent (upstream karousel semantics, in frame
+        // space): every drag event sets the column to exactly the dragged
+        // frame width plus its two gaps, so the finishing arrange reproduces
+        // the dragged size verbatim - no per-event delta accumulation
+        this.widthFraction = clamp(
+            (currentFrameWidth + 2 * this.grid.config.gapsInnerHorizontal) / usableWidth,
+            Column.minColumnWidth,
+            Column.maxColumnWidth,
+        );
+        this.grid.onColumnWidthChanged(this);
     }
 
     // Hyprland resizeTarget, vertical part: height moves between the window

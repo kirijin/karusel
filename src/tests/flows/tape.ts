@@ -101,11 +101,19 @@ tests.register("karusel tape integration", 1, () => {
     const loneFrame = client1.getActualFrameGeometry();
     Assert.equal(loneFrame.width, 100 - 2 * config.gapsIn, { message: "single column keeps the window's own width" });
 
-    // horizontal resize: dragging a column's edge resizes the column and the
-    // width persists across later arranges
-    workspaceMock.resizeWindow(client1, true, false, false, new MockQmlSize(60, 0));
+    // horizontal resize: KWin delivers a drag as many small geometry changes;
+    // the column must end up exactly at the dragged width and the width must
+    // persist across later arranges
+    const widthBeforeDrag = client1.getActualFrameGeometry().width;
+    workspaceMock.resizeWindow(
+        client1, true, false, false,
+        new MockQmlSize(10, 0),
+        new MockQmlSize(15, 0),
+        new MockQmlSize(20, 0),
+        new MockQmlSize(15, 0),
+    );
     world.do(() => {});
-    Assert.equal(client1.getActualFrameGeometry().width, 100 + 60 - 2 * config.gapsIn, { message: "edge drag grows the column" });
+    Assert.equal(client1.getActualFrameGeometry().width, widthBeforeDrag + 60, { message: "drag resize sets the dragged width" });
     world.do(() => {});
-    Assert.equal(client1.getActualFrameGeometry().width, 100 + 60 - 2 * config.gapsIn, { message: "the resized width persists" });
+    Assert.equal(client1.getActualFrameGeometry().width, widthBeforeDrag + 60, { message: "the resized width persists" });
 });
