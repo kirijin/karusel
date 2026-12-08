@@ -86,18 +86,6 @@ class ClientManager {
         return transientFor;
     }
 
-    public minimizeClient(kwinClient: KwinClient) {
-        const client = this.clientMap.get(kwinClient);
-        if (client === undefined) {
-            return;
-        }
-        if (client.stateManager.getState() instanceof ClientState.Tiled) {
-            // Hyprland keeps minimized windows tiled: the window stays in its
-            // column, hidden; unminimizing returns it to the same slot
-            client.kwinClient.minimized = true;
-        }
-    }
-
     public tileKwinClient(kwinClient: KwinClient, desktop: Desktop) {
         const client = this.clientMap.get(kwinClient);
         if (client === undefined) {

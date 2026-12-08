@@ -1,34 +1,49 @@
-// Hyprland keeps minimized windows tiled: the window stays in its column
-// while hidden and returns to the same slot on unminimize; the tape does not
-// move.
-tests.register("karusel minimize keeps the column", 1, () => {
+// Minimized windows leave the tape: the column closes (the space is freed),
+// and on unminimize the window returns to its own column with its own width.
+tests.register("karusel minimize frees the column", 1, () => {
     const config = getDefaultConfig();
-    const { qtMock, workspaceMock, world } = init(config);
+    const { workspaceMock, world } = init(config);
 
-    const [client1, client2] = workspaceMock.createClients(2);
+    const [client1, client2] = workspaceMock.createClientsWithWidths(400, 500);
     Assert.assert(workspaceMock.activeWindow === client2);
 
+    function getDesktop() {
+        let desktop: Desktop | undefined;
+        world.do((cm, dm) => desktop = dm.getCurrentDesktop());
+        return desktop!;
+    }
+    function stateOf(client: MockKwinClient) {
+        let name = "";
+        world.do((cm, dm) => {
+            const wrapper = cm.findClient(client);
+            if (wrapper) {
+                name = wrapper.stateManager.getState().constructor.name;
+            }
+        });
+        return name;
+    }
+
     const cm = getClientManager(world);
-    const window2 = cm.findTiledWindow(client2)!;
-    const column2 = window2.column;
-    const grid = column2.grid;
-    const desktop = grid.desktop;
-    const column2Index = grid.tape.index(column2);
-    const offsetBefore = desktop.scrollX;
+    const grid = cm.findTiledWindow(client1)!.column.grid;
+    Assert.equal(grid.getColumnCount(), 2);
 
-    // minimize the focused window
+    const desk = getDesktop();
+    world.do(() => {}); // arrange
+
+    // minimize the focused window: its column closes, the tape frees the space
     client2.minimized = true;
-    world.do(() => {}); // arrange must skip the minimized window, not drop it
+    world.do(() => {});
 
-    Assert.equal(grid.getColumnCount(), 2, { message: "minimized window stays in the tape" });
-    Assert.equal(grid.tape.index(cm.findTiledWindow(client2)!.column), column2Index, { message: "column position unchanged" });
-    Assert.equal(desktop.scrollX, offsetBefore, { message: "minimize does not move the tape" });
+    Assert.equal(grid.getColumnCount(), 1, { message: "minimized window frees its column" });
+    Assert.assert(cm.findTiledWindow(client2) === null, { message: "the minimized window is out of the tape" });
+    Assert.equal(stateOf(client2), "Floating", { message: "the minimized window floats (KWin default)" });
 
-    // unminimize: same column, same position
+    // unminimize: back into its own column, own width preserved
     client2.minimized = false;
     world.do(() => {});
-    Assert.equal(cm.findTiledWindow(client2)!.column, column2, { message: "unminimize returns to the same column" });
-    Assert.equal(grid.getColumnCount(), 2);
-    Assert.equal(cm.findTiledWindow(client1)!.column.getWindowCount(), 1);
-    Assert.equal(column2.getWindowCount(), 1);
+
+    Assert.equal(grid.getColumnCount(), 2, { message: "unminimize re-tiles the window" });
+    const window2 = cm.findTiledWindow(client2)!;
+    Assert.equal(client2.getActualFrameGeometry().width, 500, { message: "the column keeps the window's own width" });
+    Assert.equal(stateOf(client2), "Tiled");
 });

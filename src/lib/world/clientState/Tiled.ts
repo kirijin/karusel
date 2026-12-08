@@ -62,10 +62,12 @@ namespace ClientState {
             });
 
             manager.connect(kwinClient.minimizedChanged, () => {
-                world.do(() => {
-                    // the window stays tiled (Hyprland's behavior); the next
-                    // arrange skips it while minimized
-                    window.column.grid.desktop.onLayoutChanged();
+                world.do((clientManager) => {
+                    if (kwinClient.minimized) {
+                        // minimized windows leave the tape: the column closes
+                        // and the window returns to its own column on unminimize
+                        clientManager.floatClient(client);
+                    }
                 });
             });
 
@@ -259,7 +261,10 @@ namespace ClientState {
         // Column's [0.05, maxColumnWidth]; columnWidth is only the fallback
         private static initialColumnWidth(client: ClientWrapper, grid: Grid): number {
             const area = grid.desktop.tilingArea.width;
-            const width = client.kwinClient.frameGeometry.width.round();
+            // frame -> strip: the strip is the frame width plus the two gaps
+            // the arrange insets, so the placed window reproduces the width
+            // verbatim (spawn, re-tile, unminimize - no shrink per cycle)
+            const width = client.kwinClient.frameGeometry.width.round() + 2 * grid.config.gapsInnerHorizontal;
             if (width <= 0 || area <= 0) {
                 return grid.config.columnWidth;
             }

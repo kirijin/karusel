@@ -24,6 +24,17 @@ namespace ClientState {
                 }
             });
 
+            manager.connect(kwinClient.minimizedChanged, () => {
+                if (!kwinClient.minimized) {
+                    world.do((clientManager, desktopManager) => {
+                        const desktop = desktopManager.getDesktopForClient(kwinClient);
+                        if (desktop !== undefined && Clients.canTileNow(kwinClient)) {
+                            clientManager.tileKwinClient(kwinClient, desktop);
+                        }
+                    });
+                }
+            });
+
             manager.connect(kwinClient.frameGeometryChanged, () => {
                 // on Wayland, this fires after `tileChanged`
                 if (kwinClient.tile !== null) {

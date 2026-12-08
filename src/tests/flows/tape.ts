@@ -60,9 +60,9 @@ tests.register("karusel tape integration", 1, () => {
     world.do(() => {}); // arrange
     const frame1 = client1.getActualFrameGeometry();
     const frame2 = client2.getActualFrameGeometry();
-    Assert.equal(frame1.width, 100 - 2 * config.gapsIn, { message: "column keeps the window's own width" });
+    Assert.equal(frame1.width, 100, { message: "column keeps the window's own width" });
     Assert.equal(frame1.height, desk.tilingArea.height, { message: "single window fills the column height (no top/bottom gaps at the edges)" });
-    Assert.equal(frame2.width, 350 - 2 * config.gapsIn);
+    Assert.equal(frame2.width, 350);
 
     // focus right from the last column wraps to the first (wrap_focus) and the
     // tape fits the wrapped column into view (focus_fit_method = fit)
@@ -78,7 +78,7 @@ tests.register("karusel tape integration", 1, () => {
     // colresize +conf cycles the explicit widths (0.333, 0.5, 0.667, 1.0):
     // client2's own fraction (350px of the tiling area) sits between 0.333
     // and 0.5, so +conf picks 0.5 and -conf drops to 0.333
-    Assert.equal(column2!.widthFraction, 350 / desk.tilingArea.width);
+    Assert.equal(column2!.widthFraction, (350 + 2 * config.gapsIn) / desk.tilingArea.width);
     qtMock.fireShortcut("karusel-cycle-preset-widths");
     Assert.equal(column2!.widthFraction, 0.5, { message: "colresize +conf cycles the explicit widths" });
     qtMock.fireShortcut("karusel-cycle-preset-widths-reverse");
@@ -98,7 +98,7 @@ tests.register("karusel tape integration", 1, () => {
     Assert.equal(grid.getColumnCount(), 1);
     world.do(() => {}); // arrange
     const loneFrame = client1.getActualFrameGeometry();
-    Assert.equal(loneFrame.width, 100 - 2 * config.gapsIn, { message: "single column keeps the window's own width" });
+    Assert.equal(loneFrame.width, 100, { message: "single column keeps the window's own width" });
 
     // horizontal resize: KWin delivers a drag as many small geometry changes;
     // the column must end up exactly at the dragged width and the width must
@@ -120,5 +120,5 @@ tests.register("karusel tape integration", 1, () => {
     // force-fit to the viewport; the tape scrolls) - niri semantics
     const [oversize] = workspaceMock.createClientsWithFrames(new MockQmlRect(10, 10, 3000, 300));
     world.do(() => {});
-    Assert.equal(oversize.getActualFrameGeometry().width, 3000 - 2 * config.gapsIn, { message: "oversize window keeps its own width (no force-fit)" });
+    Assert.equal(oversize.getActualFrameGeometry().width, 3000, { message: "oversize window keeps its own width (no force-fit)" });
 });
