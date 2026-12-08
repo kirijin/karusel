@@ -15,13 +15,11 @@ function escapeXml(input: string) {
 function hotkeyRows() {
     const rows: string[] = [];
     for (const binding of keyBindingsDef) {
-        const sequence = binding.defaultKeySequence !== undefined
-            ? `<b>${escapeXml(binding.defaultKeySequence)}</b>`
-            : "<i>unbound — assign in System Settings > Shortcuts > KWin</i>";
         const note = binding.comment !== undefined
-            ? `<br/><span style=\"color:#707070; font-size:small;\">${escapeXml(binding.comment)}</span>`
+            ? `<br/><span style='color:#707070; font-size:small;'>${escapeXml(binding.comment)}</span>`
             : "";
-        rows.push(`            <tr><td>${sequence}</td><td>${escapeXml(binding.description)}${note}</td></tr>`);
+        const actionName = `Karusel: ${escapeXml(binding.description)}`;
+        rows.push(`            <tr><td>${actionName}</td><td>${escapeXml(binding.name)}${note}</td></tr>`);
     }
     return rows.join("\n");
 }
@@ -29,38 +27,43 @@ function hotkeyRows() {
 function htmlBody() {
     return `<!DOCTYPE html>
 <html><body>
-<h2>Karusel — shortcuts & usage</h2>
-<p>Hyprland's carousel (scrolling tape) for KWin with Omarchy's defaults:
-every workspace starts in <b>scrolling</b>; <b>Meta+Shift+L</b> cycles
-dwindle → floating → scrolling and back. Omarchy defaults are
-locked — this page is a reference, not a settings form. Values can still be
+<h2>Karusel — shortcuts &amp; usage</h2>
+<p><b>No default hotkeys are set.</b> Hyprland's Meta combos collide with
+default KDE shortcuts, so every action ships <i>unassigned</i>. Assign them
+natively in <b>System Settings → Shortcuts</b>: search for
+<b>“Karusel”</b> — each action listed below appears there with its own
+assign button.<br/>
+<a href="file:///usr/share/applications/kcm_keys.desktop">Open System
+Settings → Shortcuts</a></p>
+<p>Behavioral reference: niri's scrolling semantics first (windows keep
+their own size, free resize, camera follows focus), then karousel's
+mechanics; Omarchy config values are fallbacks only. Settings can still be
 tuned in <code>kwinrc</code> group <code>[Script-karusel]</code> via
 <code>kwriteconfig6</code>; see the project README.</p>
 
-<h3>Hotkeys</h3>
+<h3>Actions (names as they appear in System Settings → Shortcuts)</h3>
 <table cellpadding="6">
-            <tr><th>Shortcut</th><th>Action</th></tr>
+            <tr><th>Action</th><th>id / notes</th></tr>
 ${hotkeyRows()}
 </table>
 
 <h3>Usage notes</h3>
 <ul>
-<li><b>Scrolling (default):</b> windows stack in columns on a tape; the
-viewport follows focus. Scroll with a 3-finger touchpad swipe, or
-Meta+Alt+PgUp/PgDn; jump whole columns with Meta+Alt+A / Meta+Alt+D; snap
-back to a column with Meta+Alt+Home.</li>
-<li><b>Focus:</b> Meta+A / Meta+Ctrl+D / Meta+Ctrl+W / Meta+S move between
-windows (wraps at the tape ends); Meta+Shift+arrows moves the window.</li>
-<li><b>Modes:</b> Meta+Shift+L cycles the workspace layout — dwindle
+<li><b>Scrolling (default):</b> windows stack in columns on a tape; a column
+keeps the window's own width; the camera follows focus and recenters
+content that fits. Scroll with a 3-finger touchpad swipe or the scroll
+actions; snap back with the snap action.</li>
+<li><b>Focus:</b> focus actions move between windows and wrap at the tape
+ends; window-move actions move a window between/within columns.</li>
+<li><b>Modes:</b> the cycle action switches the workspace layout — dwindle
 (binary split tree), floating (windows come loose where they were tiled),
 scrolling (the tape). Floating windows keep their tiles' geometry, inset.</li>
-<li><b>Dwindle:</b> new windows split the focused pane; Meta+J flips the
-split orientation, Meta+Ctrl+plus / Meta+Ctrl+minus move the split
-boundary.</li>
-<li><b>Floating:</b> Meta+Space toggles a window floating; on a floating
+<li><b>Dwindle:</b> new windows split the focused pane; the toggle-split
+action flips the split orientation; width actions move the split boundary.</li>
+<li><b>Floating:</b> the toggle action makes a window float; on a floating
 workspace new windows open centered, cascaded.</li>
-<li><b>Look:</b> tiled windows keep their decorations; floating windows and
-tiled windows look and move the same way.</li>
+<li><b>Look:</b> tiled windows keep their decorations; no default hotkey
+interferes with KDE's own shortcuts.</li>
 </ul>
 </body></html>`;
 }
@@ -79,7 +82,7 @@ const template = `<?xml version="1.0" encoding="UTF-8"?>
    <property name="bottomMargin"><number>8</number></property>
    <item>
     <widget class="QTextBrowser" name="infoBrowser">
-     <property name="openExternalLinks"><bool>false</bool></property>
+     <property name="openExternalLinks"><bool>true</bool></property>
      <property name="html">
       <string notr="true">${escapeXml(htmlBody())}</string>
      </property>

@@ -21,7 +21,7 @@ Two bases went in:
   window's own width instead of `column_width` (fallback only) and
   `fullscreen_on_one_column` defaults off.
 
-## Behavior (the Hyprland contract)
+## Behavior (niri-first scrolling contract)
 
 - Windows live on a horizontal tape of columns; a column takes **the
   window's own width** (apps like terminals size themselves), clamped to
@@ -34,7 +34,7 @@ Two bases went in:
   height (full height for single-window columns).
 - A new window opens in its **own column right after the focused one**
   and the tape fits it into view (`newTarget`).
-- Focus moves (`Meta+A/D/W/S`) jump columns/windows; focus **wraps** at the
+- Focus actions jump columns/windows; focus **wraps** at the
   tape ends. Keyboard focus moves always scroll the tape (hard input);
   mouse clicks scroll it only when the clicked column is not fully visible;
   other activations need `follow_min_visible` of the column on screen.
@@ -62,7 +62,7 @@ Two bases went in:
 ## Workspace layout modes (Omarchy's cycle)
 
 Every workspace cycles **dwindle -> floating -> scrolling -> dwindle**
-with `Meta+Shift+L` (backwards `Meta+Alt+Shift+L`), exactly Omarchy's
+with a single action (cycle, also reversible), modeled on Omarchy's
 `omarchy-hyprland-workspace-layout-toggle` contract (Omarchy's plain
 `Super+L` is KDE's Lock Session, so the default keys stay on the L
 column with Shift). The mode is a
@@ -80,12 +80,12 @@ lands second in the split).
 - New windows split the pane of the focused (or hovered) window; a wide
   pane splits side-by-side, a tall one top/bottom (`split_width_multiplier` 1)
 - `default_split_ratio` 1.2: the pre-existing window keeps the bigger
-  share; `Meta+Ctrl++`/`-` move the split boundary, clamped to
+  share; width actions move the split boundary, clamped to
   [0.1, 1.9]; pushing a window's edge does the same
-- `Meta+J` flips the focused split (`togglesplit`); `swapsplit` is
+- A toggle-split action flips the focused split (`togglesplit`); `swapsplit` is
   available unbound
 - closing a window collapses its pane onto the sibling
-- focus arrows navigate geometrically; `Meta+Shift+arrows` swap the
+- focus navigates geometrically; window-move actions swap the
   window with its neighbor
 - gaps: 8px top/bottom, 16px left/right at the screen edges;
   `gaps_in` 5 between windows
@@ -125,43 +125,29 @@ apps behave on Hyprland too (they'd render their own headerbars there).
   swipes scroll the tape (disable KDE's workspace-switching gesture).
 - Animations run at KWin's speed; Hyprland's exact easing/`popin` are
   compositor-specific and not replicated.
-- Keybindings keep karousel's KWin-safe letters (Meta+A/S free; Meta+D
-  and Meta+W are KDE's Show Desktop/Overview, so focus right/up sit on
-  Meta+Ctrl+D/Meta+Ctrl+W); the *behavior* each binding triggers is the
-  Hyprland one.
+- No default keybindings: every action is assigned natively in
+  System Settings → Shortcuts (Hyprland's Meta combos collide with KDE's).
 
 ## Key bindings
 
-| Shortcut | Action |
-| --- | --- |
-| Meta+Space | Toggle floating |
-| Meta+A / Meta+Ctrl+D | Focus left/right (wraps) |
-| Meta+Ctrl+W / Meta+S | Focus up/down in column (wraps) |
-| Meta+Shift+A / D | Move window to previous/next column (lands under pointer) |
-| Meta+Shift+W / S | Move window up/down in column |
-| Meta+Ctrl+Shift+A / D | Swap column left/right (wraps) |
-| Meta+Shift+L / Meta+Alt+Shift+L | Cycle the workspace layout (dwindle -> floating -> scrolling / back) |
-| Meta+J | Toggle the split orientation (dwindle, togglesplit) |
-| Meta+Ctrl++ / - | Column width; in dwindle the focused split ratio |
-| Meta+R / Shift+R | Cycle configured column widths (colresize +conf / -conf) |
-| Meta+Ctrl+Return | Fit focused column to full width (fit active) |
-| Meta+Ctrl+Shift+X | Fit all columns on screen (fit all) |
-| Meta+Alt+Return | Fit the focused column into view |
-| Meta+Alt+A / D | Scroll one column left/right (move -col/+col) |
-| Meta+Alt+PgUp / PgDn | Scroll the tape (move +/-px) |
-| Meta+Alt+Home | Snap the tape to the nearest column |
-| Meta+Alt+X | Freeze the tape of the current desktop (inhibit_scroll) |
+**No default hotkeys are set.** Hyprland's Meta combos collide with default
+KDE shortcuts, so every karusel action ships unassigned and nothing interferes
+with the desktop. Assign natively:
 
-Unassigned (implemented, bind in System Settings > Shortcuts > KWin):
-`fit expand`, `fit toend`, `fit tobeg`, `fit visible`, `column center`,
-`expel`, `promote`, `consume`, `consume_or_expel prev/next`.
+- System Settings → Shortcuts → search **"Karusel"** — each action appears
+  there with its own assign button (37 actions: focus/window moves, column
+  width, fit variants, scroll, mode cycle, dwindle controls, floating).
+- Or: `kcmshell6 kcm_keys`.
+
+The actions (search names) and what they do are listed on the script's
+Configure page in the KWin Scripts chooser.
 
 ## Config
 
 The Configure button in the KWin Scripts chooser opens a reference page:
-every shortcut and the usage notes for the three workspace modes. There is
-deliberately nothing to configure — Omarchy behavioral defaults are locked
-so the script cannot drift from the Hyprland/Omarchy contract. The page is
+every action (with its Shortcuts search name) and the usage notes for the
+three workspace modes. There is deliberately nothing to configure — behavior
+defaults are locked (niri-first) and hotkeys are assigned natively. The page
 generated from the same keybinding table the script registers
 (`src/lib/keyBindings/definition.ts`).
 

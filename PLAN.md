@@ -147,6 +147,14 @@ tree restructures, barring `smart_resizing`).
 
 ## Cross-mode invariants (all three phases)
 
+- Reference priority (2026-12-08): niri's scrolling semantics first (own
+  window sizes, free resize, camera follows focus, no enforcement), then
+  karousel's KWin mechanics; Omarchy config values are fallbacks only —
+  Omarchy-first defaults repeatedly clashed with KDE and KWin reality.
+- No default hotkeys: every action ships unassigned (Hyprland Meta combos
+  collide with KDE defaults); assignment is native (System Settings →
+  Shortcuts, search "Karusel").
+
 - decorations: tiled windows keep their decorations in every mode
   (undecoration removed in 0.1.4).
 - `gaps_in 5` between windows; outer spacing 8px top/bottom, 16px
