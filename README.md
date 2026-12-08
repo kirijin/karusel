@@ -149,10 +149,21 @@ Unassigned (implemented, bind in System Settings > Shortcuts > KWin):
 
 ## Config
 
-All Hyprland scrolling knobs with Omarchy defaults; change them in
-System Settings > Window Management > KWin Scripts > Karusel, or via
-`kwriteconfig6 --file kwinrc --group karusel ...` (restart the script
-afterwards).
+Design: Omarchy behavioral defaults, locked. The script deliberately
+registers no System Settings config module, so the KWin Scripts chooser
+shows no Configure button and the behavior cannot drift from the
+Hyprland/Omarchy contract.
+
+Everything is still tunable directly in kwinrc under the script's own
+group (restart the script or log out afterwards):
+
+```sh
+kwriteconfig6 --file kwinrc --group Script-karusel --key columnWidth 0.49
+kwriteconfig6 --file kwinrc --group Script-karusel --key gestureScroll true
+```
+
+Keys and defaults live in `src/lib/config/definition.ts`; `windowRules`
+is a JSON string, `tiledDesktops` a regex string.
 
 ## Build & install
 

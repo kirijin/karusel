@@ -9,13 +9,12 @@
             "Name": "Peter Fajdiga (karousel)"
         }],
         "Id": "karusel",
-        "Version": "0.1.1",
+        "Version": "0.1.2",
         "License": "GPLv3",
         "Website": "https://github.com/peterfajdiga/karousel",
         "BugReportUrl": "https://github.com/peterfajdiga/karousel/issues"
     },
     "X-Plasma-API": "declarativescript",
     "X-Plasma-API-Minimum-Version": "6.0",
-    "X-Plasma-MainScript": "ui/main.qml",
-    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted"
+    "X-Plasma-MainScript": "ui/main.qml"
 }
