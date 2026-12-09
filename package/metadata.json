@@ -10,7 +10,7 @@
             }
         ],
         "Id": "karusel",
-        "Version": "0.5.2",
+        "Version": "0.5.3",
         "License": "GPLv3",
         "Website": "https://github.com/kirijin/karusel",
         "BugReportUrl": "https://github.com/kirijin/karusel/issues"
