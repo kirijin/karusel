@@ -2,17 +2,19 @@
     "KPackageStructure": "KWin/Script",
     "KPlugin": {
         "Name": "Karusel",
-        "Description": "Hyprland's scrolling layout for KWin, with Omarchy's defaults",
+        "Description": "Niri-style scrolling carousel of columns for KWin",
         "Icon": "preferences-system-windows",
-        "Authors": [{
-            "Email": "peter.fajdiga@gmail.com",
-            "Name": "Peter Fajdiga (karousel)"
-        }],
+        "Authors": [
+            {
+                "Email": "peter.fajdiga@gmail.com",
+                "Name": "Peter Fajdiga (karousel)"
+            }
+        ],
         "Id": "karusel",
-        "Version": "0.4.2",
+        "Version": "0.5.0",
         "License": "GPLv3",
-        "Website": "https://github.com/peterfajdiga/karousel",
-        "BugReportUrl": "https://github.com/peterfajdiga/karousel/issues"
+        "Website": "https://github.com/kirijin/karusel",
+        "BugReportUrl": "https://github.com/kirijin/karusel/issues"
     },
     "X-Plasma-API": "declarativescript",
     "X-Plasma-API-Minimum-Version": "6.0",

@@ -12,14 +12,10 @@ function escapeXml(input: string) {
         .replace(/>/g, "&gt;");
 }
 
-function hotkeyRows() {
+function actionRows() {
     const rows: string[] = [];
     for (const binding of keyBindingsDef) {
-        const note = binding.comment !== undefined
-            ? `<br/><span style='color:#707070; font-size:small;'>${escapeXml(binding.comment)}</span>`
-            : "";
-        const actionName = `Karusel: ${escapeXml(binding.description)}`;
-        rows.push(`            <tr><td>${actionName}</td><td>${escapeXml(binding.name)}${note}</td></tr>`);
+        rows.push(`            <tr><td>Karusel: ${escapeXml(binding.description)}</td></tr>`);
     }
     return rows.join("\n");
 }
@@ -27,41 +23,31 @@ function hotkeyRows() {
 function htmlBody() {
     return `<!DOCTYPE html>
 <html><body>
-<h2>Karusel — shortcuts &amp; usage</h2>
-<p><b>No default hotkeys are set.</b> Hyprland's Meta combos collide with
-default KDE shortcuts, so every action ships <i>unassigned</i>. Assign them
-natively in <b>System Settings → Shortcuts</b>: search for
-<b>“Karusel”</b> — each action listed below appears there with its own
-assign button.<br/>
+<h2>Karusel</h2>
+<p>A scrolling carousel of columns: windows keep their own width, the
+camera centers the focused column, minimize/close hands focus to the
+neighbor and centers it. Two behaviors — the tape, and plain KWin
+windows for anything floated.</p>
+
+<h3>Hotkeys</h3>
+<p><b>No default hotkeys</b> (KDE owns the Meta combos). Assign natively:
+<b>System Settings → Shortcuts</b>, search <b>“Karusel”</b> — every action
+below appears there with its own assign button.<br/>
 <a href="file:///usr/share/applications/kcm_keys.desktop">Open System
 Settings → Shortcuts</a></p>
-<p>Behavioral reference: niri's carousel first (windows keep their own
-size, free resize, camera follows focus), karousel's mechanics second;
-no mode system, no layout cycling. Settings can still be
-tuned in <code>kwinrc</code> group <code>[Script-karusel]</code> via
-<code>kwriteconfig6</code>; see the project README.</p>
 
-<h3>Actions (names as they appear in System Settings → Shortcuts)</h3>
-<table cellpadding="6">
-            <tr><th>Action</th><th>id / notes</th></tr>
-${hotkeyRows()}
+<h3>Actions</h3>
+<table cellpadding="4">
+${actionRows()}
 </table>
 
-<h3>Usage notes</h3>
+<h3>Notes</h3>
 <ul>
-<li><b>Scrolling (default):</b> windows stack in columns on a tape; a column
-keeps the window's own width; the camera follows focus and recenters
-content that fits. Scroll with a 3-finger touchpad swipe or the scroll
-actions; snap back with the snap action.</li>
-<li><b>Focus:</b> focus actions move between windows and wrap at the tape
-ends; window-move actions move a window between/within columns.</li>
-<li><b>Two behaviors, nothing else:</b> the niri-style carousel tape on
-every workspace, and plain KWin windows for anything floated (the toggle
-action hands a window back to KWin untouched).</li>
-<li><b>Floating:</b> the toggle action makes a window float; on a floating
-workspace new windows open centered, cascaded.</li>
-<li><b>Look:</b> tiled windows keep their decorations; no default hotkey
-interferes with KDE's own shortcuts.</li>
+<li>A column keeps the window's own width; resizing is free and sticks;
+the camera re-centers on release.</li>
+<li>Minimize/close frees the column and centers the auto-focused
+neighbor; unminimize re-tiles at its own width.</li>
+<li>Max window width: screen width − 8px.</li>
 </ul>
 </body></html>`;
 }
