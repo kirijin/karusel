@@ -125,21 +125,23 @@ no default hotkeys. Live Plasma validation ongoing.
 
 ## Animations
 
-Window moves animate via the companion effect
-[`kwin4_effect_geometry_change`](https://github.com/peterfajdiga/kwin4_effect_geometry_change)
-(same author as karousel, proven karousel pairing): every karusel
-re-arrangement — focus, spawn, close/minimize refit, resize-finish, snap,
-swap — slides with an OutExpo camera glide instead of teleporting. Install:
-clone the repo, `make install` (KWin/Effect package into
-`~/.local/share/kwin/effects`), enable once:
+Window moves animate via the bundled Geometry Change effect (`effect/`,
+vendored from
+[peterfajdiga/kwin4_effect_geometry_change](https://github.com/peterfajdiga/kwin4_effect_geometry_change),
+same author as karousel — see `effect/README.md` for provenance): every
+karusel re-arrangement — focus, spawn, close/minimize refit, resize-finish,
+snap, swap — slides with an OutExpo camera glide instead of teleporting.
+
+`make install` installs and enables both the script and the effect. A
+running compositor does not pick up a freshly installed effect on
+reconfigure; it loads from the kwinrc key at the next session start, or
+force it immediately:
 
 ```sh
-kwriteconfig6 --file kwinrc --group Plugins --key kwin4_effect_geometry_changeEnabled true
+gdbus call --session --dest org.kde.KWin --object-path /Effects \
+    --method org.kde.kwin.Effects.loadEffect kwin4_effect_geometry_change
 ```
 
-Then restart the session (a fresh compositor scans and auto-loads it; if the
-current compositor misses it after reconfigure, force once via
-`gdbus call --session --dest org.kde.KWin --object-path /Effects --method org.kde.kwin.Effects.loadEffect kwin4_effect_geometry_change`).
 Tune its Duration (default 250 ms) in System Settings → Window Management →
 KWin Effects → Geometry Change. User drags are never animated; minimized
 windows and krunner/yakuake are excluded by the effect itself.
