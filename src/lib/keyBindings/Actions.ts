@@ -32,7 +32,7 @@ class Actions {
         return grid.getRightColumn(column) ?? (this.config.wrapFocus ? grid.getFirstColumn() : null);
     }
 
-    // ----- mode dispatch ---------------------------------------------
+    // ----- focus & window movement ------------------------------------
 
     // focus l/r follows the tape contract (wrap + findBestNeighbor);
     // u/d moves within the column with wrap
@@ -137,7 +137,7 @@ class Actions {
         }
     }
 
-    // ----- cross-mode actions -----------------------------------------
+    // ----- column & floating actions -----------------------------------
 
     public readonly windowToggleFloating = (cm: ClientManager, dm: DesktopManager) => {
         if (Workspace.activeWindow === null) {
