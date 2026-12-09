@@ -64,13 +64,10 @@ namespace ClientState {
             manager.connect(kwinClient.minimizedChanged, () => {
                 world.do((clientManager) => {
                     if (kwinClient.minimized) {
-                        // minimized windows leave the tape: the column closes
-                        // and the window returns to its own column on unminimize.
-                        // KWin auto-focuses another window; that activation is
-                        // marked hard so the camera centers it instead of
-                        // leaving it wherever it was
-                        clientManager.floatClient(client);
-                        world.setPendingFocusMode("hard");
+                        // minimized windows leave the tape: the column closes,
+                        // the neighbor window gets focus (Immediate) and the
+                        // centered camera (pending hard)
+                        clientManager.minimizeTiledClient(client);
                     }
                 });
             });

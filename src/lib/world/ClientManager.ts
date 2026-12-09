@@ -108,6 +108,16 @@ class ClientManager {
         client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
     }
 
+    public minimizeTiledClient(client: ClientWrapper) {
+        // niri: minimize closes the column; karusel focuses the neighbor
+        // itself (Immediate) and marks the activation hard so the camera
+        // centers the newly focused window instead of relying on KWin's
+        // focus chain (whose activation would arrive before the hard flag
+        // is set and resolve as soft/uncentered)
+        this.world.setPendingFocusMode("hard");
+        client.stateManager.setState(() => new ClientState.Floating(this.world, client), FocusPassing.Type.Immediate);
+    }
+
     public floatClient(client: ClientWrapper) {
         if (client.stateManager.getState() instanceof ClientState.Floating) {
             return;
