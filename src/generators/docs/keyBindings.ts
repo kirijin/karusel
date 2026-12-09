@@ -3,11 +3,6 @@ interface DocsKeyBinding {
     keySequence: string;
 }
 
-function formatDescription(item: {description: string, comment?: string}) {
-    const suffix = item.comment === undefined ? "" : ` (${item.comment})`;
-    return `${applyMacro(item.description, "N")}${suffix}`;
-}
-
 function printCols(...columns: (string[] | string)[]) {
     const nCols = columns.length;
     if (nCols === 0) {
@@ -57,6 +52,6 @@ function printCols(...columns: (string[] | string)[]) {
 
 const empty: any = {};
 const keyBindings: DocsKeyBinding[] = getKeyBindings(empty, empty).map(binding => ({
-    description: formatDescription(binding),
+    description: applyMacro(binding.description, "N"),
     keySequence: binding.defaultKeySequence || "(unassigned)",
 }));
